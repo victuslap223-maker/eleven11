@@ -23,7 +23,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   friendsBadgeCount,
 }) => {
   return (
-    <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-[#FAFAF9]/85 backdrop-blur-md dark:border-zinc-800/80 dark:bg-[#09090B]/85">
+    <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-[#fffaf1]/85 backdrop-blur-md dark:border-zinc-800/80 dark:bg-[#17120e]/85">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <a
           href="#top"
@@ -34,12 +34,12 @@ export const Navbar: React.FC<NavbarProps> = ({
           className="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50 whitespace-nowrap shrink-0"
         >
           <ElevnMark size="sm" />
-          <span>elevn11</span>
+          <span>eleven:11</span>
         </a>
 
         <nav
           aria-label="Primary sections"
-          className="flex items-center rounded-xl border border-zinc-200/90 bg-zinc-100/80 p-1 dark:border-zinc-800 dark:bg-[#141416]"
+          className="flex items-center rounded-xl border border-zinc-200/90 bg-zinc-100/80 p-1 dark:border-zinc-800 dark:bg-[#211b16]"
         >
           <button
             type="button"
@@ -84,7 +84,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             type="button"
             onClick={onToggleTheme}
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 shadow-2xs hover:bg-zinc-50 dark:border-zinc-800 dark:bg-[#141416] dark:text-zinc-200 dark:hover:bg-zinc-800/80 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 shadow-2xs hover:bg-zinc-50 dark:border-zinc-800 dark:bg-[#211b16] dark:text-zinc-200 dark:hover:bg-zinc-800/80 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             {theme === 'dark' ? (
               <>

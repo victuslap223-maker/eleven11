@@ -1,0 +1,21 @@
+{
+  "name": "eleven:11",
+  "short_name": "eleven:11",
+  "icons": [
+    {
+      "src": "/newfavicon/web-app-manifest-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/newfavicon/web-app-manifest-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "theme_color": "#fffaf1",
+  "background_color": "#fffaf1",
+  "display": "standalone"
+}

@@ -63,6 +63,26 @@ export default function App() {
   const resumeAttemptedRef = useRef(false);
 
   useEffect(() => {
+    const updateViewportHeight = () => {
+      const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+      document.documentElement.style.setProperty(
+        '--app-height',
+        `${viewportHeight}px`
+      );
+    };
+
+    updateViewportHeight();
+    window.addEventListener('resize', updateViewportHeight);
+    window.visualViewport?.addEventListener('resize', updateViewportHeight);
+
+    return () => {
+      window.removeEventListener('resize', updateViewportHeight);
+      window.visualViewport?.removeEventListener('resize', updateViewportHeight);
+      document.documentElement.style.removeProperty('--app-height');
+    };
+  }, []);
+
+  useEffect(() => {
     document.documentElement.classList.toggle(
       'dark',
       theme === 'dark' || (chat.incognito && activeSection === 'match')
@@ -260,7 +280,6 @@ export default function App() {
 
   return (
     <LandingPage
-      stats={chat.stats}
       theme={theme}
       onToggleTheme={toggleTheme}
       initialProfile={savedDraftProfile}

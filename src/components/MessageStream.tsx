@@ -23,7 +23,7 @@ const VoiceMessage: React.FC<{ message: ChatMessageItem }> = ({ message }) => {
   };
 
   return (
-    <div className="w-full min-w-[220px] sm:min-w-[280px]">
+    <div className="w-full min-w-0">
       <div className="flex items-center gap-2 text-xs font-semibold">
         <Mic className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>{message.isSelf ? 'Voice message sent' : 'Incoming voice message'}</span>
@@ -160,20 +160,25 @@ export const MessageStream: React.FC<MessageStreamProps> = ({
       {partnerTyping && (
         <div
           data-testid="typing-indicator"
-          className="flex items-center gap-2 px-1 pt-1 text-xs text-zinc-500 dark:text-zinc-400 animate-elevn-fade-up"
+          role="status"
+          aria-live="polite"
+          className="flex items-start px-1 pt-1 animate-elevn-fade-up"
         >
-          <span className="inline-flex items-center gap-1" aria-hidden="true">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-typing-dot" />
+          <span className="sr-only">{partnerName} is typing</span>
+          <span
+            aria-hidden="true"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-[1.4rem] rounded-bl-md border border-sky-100 bg-white px-4 shadow-sm dark:border-orange-900/50 dark:bg-[#251f19]"
+          >
+            <span className="h-2 w-2 rounded-full bg-sky-500 animate-typing-dot" />
             <span
-              className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-typing-dot"
+              className="h-2 w-2 rounded-full bg-sky-500 animate-typing-dot"
               style={{ animationDelay: '0.15s' }}
             />
             <span
-              className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-typing-dot"
+              className="h-2 w-2 rounded-full bg-sky-500 animate-typing-dot"
               style={{ animationDelay: '0.3s' }}
             />
           </span>
-          <span>{partnerName} is typing...</span>
         </div>
       )}
 

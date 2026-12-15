@@ -149,7 +149,9 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
   const [friendActionBusy, setFriendActionBusy] = useState(false);
   const [viewingImage, setViewingImage] = useState<string | null>(null);
   const [confirmEndChatOpen, setConfirmEndChatOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const endChatDialogRef = useRef<HTMLDialogElement | null>(null);
+  const logoutDialogRef = useRef<HTMLDialogElement | null>(null);
   const [friendNotification, setFriendNotification] = useState<{
     kind: 'request' | 'accepted';
     username: string;
@@ -201,6 +203,16 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
       if (dialog.open) dialog.close();
     };
   }, [confirmEndChatOpen]);
+
+  useEffect(() => {
+    if (!logoutConfirmOpen) return;
+    const dialog = logoutDialogRef.current;
+    if (!dialog) return;
+    dialog.showModal();
+    return () => {
+      if (dialog.open) dialog.close();
+    };
+  }, [logoutConfirmOpen]);
 
   useEffect(() => {
     if (phase !== 'searching' || !queuedAt) {
@@ -266,7 +278,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
             </h2>
             <button
               type="button"
-              onClick={onLogout}
+              onClick={() => setLogoutConfirmOpen(true)}
               className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400 cursor-pointer"
             >
               Log out
@@ -399,17 +411,18 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
 
   return (
     <div
-      className={`flex h-[100dvh] flex-col overflow-hidden bg-[#FAFAF9] text-zinc-900 dark:bg-[#09090B] dark:text-zinc-100 ${
+      className={`flex h-screen h-[100dvh] min-w-0 flex-col overflow-hidden bg-[#fffaf1] text-zinc-900 dark:bg-[#151412] dark:text-zinc-100 ${
         incognito && activeSection === 'match' ? 'dark incognito-mode' : ''
       }`}
+      style={{ height: 'var(--app-height, 100vh)' }}
     >
       {friendNotification && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed left-1/2 top-20 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 animate-elevn-fade-up"
+          className="fixed left-1/2 top-20 top-[calc(5rem+env(safe-area-inset-top,0px))] z-50 w-[calc(100%-1rem)] max-w-xl -translate-x-1/2 animate-elevn-fade-up sm:w-[calc(100%-2rem)]"
         >
-          <div className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-white p-3.5 shadow-xl shadow-zinc-950/10 dark:border-emerald-900/70 dark:bg-[#151916] dark:shadow-black/40">
+          <div className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-white p-3.5 shadow-xl shadow-zinc-950/10 dark:border-emerald-900/70 dark:bg-[#241c16] dark:shadow-black/40">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
               {friendNotification.kind === 'request' ? (
                 <UserPlus className="h-5 w-5" aria-hidden="true" />
@@ -451,49 +464,51 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
       )}
 
       {/* Compact Top Header */}
-      <header className="flex h-15 shrink-0 items-center justify-between gap-3 border-b border-zinc-200/80 bg-white/95 px-4 backdrop-blur-md dark:border-zinc-800 dark:bg-[#111113]/95 sm:px-6">
-        <div className="flex min-w-0 items-center gap-2.5">
+      <header className="flex min-h-[3.75rem] min-h-[calc(3.75rem+env(safe-area-inset-top,0px))] shrink-0 items-center justify-between gap-1.5 border-b border-zinc-200/80 bg-white/95 px-2.5 py-2 pt-2 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] backdrop-blur-md dark:border-zinc-800 dark:bg-[#111113]/95 sm:h-15 sm:min-h-0 sm:gap-3 sm:px-6 sm:py-0 sm:pt-0">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
           <button
             type="button"
             onClick={() => setMobileDrawerOpen(true)}
             aria-label="Open session menu"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-200 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-800 lg:hidden cursor-pointer"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-800 lg:hidden cursor-pointer"
           >
             <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
 
           <div className="inline-flex shrink-0 items-center gap-2 font-display text-base font-bold tracking-tight text-zinc-900 dark:text-zinc-50 whitespace-nowrap">
             <ElevnMark size="sm" />
-            <span className="hidden sm:inline">elevn11</span>
+            <span className="hidden sm:inline">eleven:11</span>
           </div>
         </div>
 
         {/* Center Section Switcher */}
         <nav
           aria-label="Workspace sections"
-          className="flex items-center rounded-xl border border-zinc-200/90 bg-zinc-100/80 p-1 dark:border-zinc-800 dark:bg-[#18181B]"
+          className="flex shrink-0 items-center rounded-xl border border-zinc-200/90 bg-zinc-100/80 p-0.5 dark:border-zinc-800 dark:bg-[#18181B] sm:p-1"
         >
           <button
             type="button"
             onClick={() => onSelectSection('match')}
-            className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-all cursor-pointer ${
+            aria-label="Random Chat"
+            className={`inline-flex min-h-9 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-all cursor-pointer sm:min-h-[32px] sm:gap-1.5 sm:px-3 sm:text-xs ${
               activeSection === 'match'
                 ? 'bg-white text-zinc-950 shadow-2xs dark:bg-zinc-800 dark:text-white'
                 : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
             }`}
           >
-            <span>Random Chat</span>
+            <span className="sm:hidden">Chat</span>
+            <span className="hidden sm:inline">Random Chat</span>
           </button>
           <button
             type="button"
             onClick={() => onSelectSection('friends')}
-            className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-all cursor-pointer ${
+            className={`inline-flex min-h-9 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-all cursor-pointer sm:min-h-[32px] sm:gap-1.5 sm:px-3 sm:text-xs ${
               activeSection === 'friends'
                 ? 'bg-white text-zinc-950 shadow-2xs dark:bg-zinc-800 dark:text-white'
                 : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
             }`}
           >
-            <Users className="h-3.5 w-3.5" aria-hidden="true" />
+            <Users className="hidden h-3.5 w-3.5 sm:inline" aria-hidden="true" />
             <span>Friends</span>
             {friendsBadgeCount > 0 && (
               <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-600 px-1 font-mono text-[10px] font-bold text-white">
@@ -503,7 +518,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
           </button>
         </nav>
 
-        <div className="flex shrink-0 items-center gap-2.5">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2.5">
           <span
             className={`hidden md:inline-flex items-center gap-1.5 text-xs font-medium ${
               connected
@@ -522,11 +537,13 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
 
           <button
             type="button"
-            onClick={onLogout}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-200 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+            onClick={() => setLogoutConfirmOpen(true)}
+            aria-label="Log out"
+            title="Log out"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200 bg-zinc-50 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-200 dark:hover:bg-zinc-800 transition-colors cursor-pointer sm:h-9 sm:w-auto sm:gap-1.5 sm:px-3"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Log out</span>
+            <span className="hidden sm:inline">Log out</span>
           </button>
 
           <button
@@ -594,7 +611,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
         )}
 
         {activeSection === 'friends' ? (
-          <main className="flex min-w-0 flex-1 overflow-y-auto bg-[#FAFAF9] dark:bg-[#09090B]">
+          <main className="flex min-h-0 min-w-0 flex-1 overflow-hidden bg-[#fffaf1] dark:bg-[#17120e]">
             <FriendsHub
               connected={connected}
               friendsState={friendsState}
@@ -615,7 +632,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
             />
           </main>
         ) : (
-          <main className="flex min-w-0 flex-1 flex-col bg-[#FAFAF9] dark:bg-[#09090B]">
+          <main className="flex min-w-0 flex-1 flex-col bg-[#fffaf1] dark:bg-[#17120e]">
             {incognito && (
               <div
                 role="status"
@@ -775,7 +792,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
             {/* Messages / Queue Viewport */}
             <div
               data-testid="chat-viewport"
-              className="flex-1 overflow-y-auto px-4 py-6 sm:px-6"
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#fff4e5] px-3 py-4 sm:px-6 sm:py-6 dark:bg-[#1d1b19]"
             >
               {phase === 'searching' ? (
                 <div className="mx-auto flex h-full max-w-md flex-col items-center justify-center text-center animate-elevn-fade-up">
@@ -861,6 +878,11 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
             {phase === 'matched' ? (
               <MessageComposer
                 placeholder={`Message ${partner?.username || 'stranger'}...`}
+                suggestions={
+                  messages.length === 0
+                    ? ['Hello, how are you?', 'Nice to meet you!', 'What brings you here today?']
+                    : undefined
+                }
                 helperHint={
                   incognito
                     ? 'Incognito is on: the server will not retain this conversation.'
@@ -895,12 +917,48 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
           });
         }}
       />
+      {logoutConfirmOpen && (
+        <dialog
+          ref={logoutDialogRef}
+          aria-labelledby="logout-confirm-title"
+          onCancel={() => setLogoutConfirmOpen(false)}
+          className="fixed inset-0 z-[60] m-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-md overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-zinc-950/60 dark:border-zinc-800 dark:bg-[#201e1c] dark:text-zinc-100"
+        >
+          <div className="p-5 sm:p-6">
+            <h2 id="logout-confirm-title" className="font-display text-lg font-bold">
+              Are you sure you want to log out?
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+              You’ll return to the start screen. Any active random chat will end.
+            </p>
+            <div className="mt-6 flex justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setLogoutConfirmOpen(false)}
+                className="min-h-10 rounded-xl border border-zinc-200 px-4 text-sm font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800 cursor-pointer"
+              >
+                Stay here
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLogoutConfirmOpen(false);
+                  onLogout();
+                }}
+                className="min-h-10 rounded-xl bg-[#ed6508] px-4 text-sm font-semibold text-white transition hover:bg-[#cf4d00] dark:bg-[#ff8738] dark:text-[#24170f] dark:hover:bg-[#ffa45f] cursor-pointer"
+              >
+                Log out
+              </button>
+            </div>
+          </div>
+        </dialog>
+      )}
       {confirmEndChatOpen && (
         <dialog
           ref={endChatDialogRef}
           aria-labelledby="end-chat-title"
           onCancel={() => setConfirmEndChatOpen(false)}
-          className="fixed inset-0 z-[60] m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-zinc-950/60 dark:border-zinc-800 dark:bg-[#151916] dark:text-zinc-100"
+          className="fixed inset-0 z-[60] m-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-md overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-zinc-950/60 dark:border-zinc-800 dark:bg-[#151916] dark:text-zinc-100"
         >
           <div className="p-5 sm:p-6">
             <h2 id="end-chat-title" className="font-display text-lg font-bold">

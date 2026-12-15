@@ -10,6 +10,7 @@ import {
 interface MessageComposerProps {
   placeholder: string;
   helperHint?: string;
+  suggestions?: string[];
   active: boolean;
   onSendMessage: (content: string) => Promise<{ ok: boolean; error?: string }>;
   onSendMedia: (
@@ -24,6 +25,7 @@ interface MessageComposerProps {
 export const MessageComposer: React.FC<MessageComposerProps> = ({
   placeholder,
   helperHint,
+  suggestions = [],
   active,
   onSendMessage,
   onSendMedia,
@@ -64,6 +66,15 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
   }, [voiceNotePreview]);
 
   useEffect(() => {
+    const textarea = composerRef.current;
+    if (!textarea) return;
+    textarea.style.height = 'auto';
+    const nextHeight = Math.min(textarea.scrollHeight, 128);
+    textarea.style.height = `${nextHeight}px`;
+    textarea.style.overflowY = textarea.scrollHeight > 128 ? 'auto' : 'hidden';
+  }, [draft]);
+
+  useEffect(() => {
     if (!recording) {
       setRecordingSeconds(0);
       return;
@@ -76,7 +87,9 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
 
   useEffect(() => {
     if (active) {
-      composerRef.current?.focus();
+      if (window.matchMedia('(pointer: fine)').matches) {
+        composerRef.current?.focus({ preventScroll: true });
+      }
     } else {
       const recorder = recorderRef.current;
       if (recorder) {
@@ -248,7 +261,7 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
   return (
     <form
       onSubmit={handleSend}
-      className="shrink-0 border-t border-zinc-200/80 bg-white/95 px-4 py-3 backdrop-blur-sm dark:border-zinc-800 dark:bg-[#111113]/95 sm:px-6"
+      className="shrink-0 border-t border-zinc-200/80 bg-white/95 px-3 pt-3 pb-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-sm dark:border-zinc-800 dark:bg-[#111113]/95 sm:px-6"
     >
       <input
         ref={imageInputRef}
@@ -257,6 +270,29 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
         className="hidden"
         onChange={(event) => void handleImageSelected(event.target.files?.[0])}
       />
+      {active && !draft && !recording && !voiceNotePreview && suggestions.length > 0 && (
+        <div
+          role="group"
+          aria-label="Suggested conversation starters"
+          className="mx-auto mb-2 flex max-w-3xl flex-wrap gap-2"
+        >
+          {suggestions.map((suggestion) => (
+            <button
+              key={suggestion}
+              type="button"
+              onClick={() => {
+                setDraft(suggestion);
+                onTyping(true);
+                onError(null);
+                composerRef.current?.focus();
+              }}
+              className="min-h-9 rounded-full border border-orange-200 bg-orange-50 px-3 text-xs font-medium text-orange-800 transition-colors hover:bg-orange-100 dark:border-orange-900/60 dark:bg-orange-950/30 dark:text-orange-200 dark:hover:bg-orange-900/40 cursor-pointer"
+            >
+              {suggestion}
+            </button>
+          ))}
+        </div>
+      )}
       {recording && (
         <div
           role="status"
@@ -332,13 +368,13 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
           </button>
         </div>
       )}
-      <div className="mx-auto flex max-w-3xl items-end gap-2">
+      <div className="mx-auto flex w-full min-w-0 max-w-3xl items-center gap-2">
         <button
           type="button"
           onClick={() => imageInputRef.current?.click()}
           disabled={mediaBusy || recording || Boolean(voiceNotePreview)}
           aria-label="Share view-once image"
-          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 disabled:opacity-40 transition-colors cursor-pointer"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 disabled:opacity-40 transition-colors cursor-pointer"
         >
           <Camera className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -347,7 +383,7 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
           onClick={() => void handleVoiceButton()}
           disabled={mediaBusy || Boolean(voiceNotePreview)}
           aria-label={recording ? 'Stop recording voice note' : 'Record voice note'}
-          className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border transition-colors disabled:opacity-40 cursor-pointer ${
+          className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors disabled:opacity-40 cursor-pointer ${
             recording
               ? 'border-red-300 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300'
               : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'
@@ -359,7 +395,7 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
             <Mic className="h-4 w-4" aria-hidden="true" />
           )}
         </button>
-        <div className="relative flex-1">
+        <div className="relative min-w-0 flex-1">
           <label htmlFor="chat-message-input" className="sr-only">
             Message
           </label>
@@ -382,7 +418,7 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
               }
             }}
             placeholder={placeholder}
-            className="w-full min-h-[44px] max-h-32 resize-none rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 pr-16 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-600 dark:focus:bg-zinc-900 transition-colors"
+            className="block h-11 w-full min-h-11 max-h-32 box-border resize-none appearance-none rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-2.5 leading-5 text-base text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-600 dark:focus:bg-zinc-900 transition-colors sm:px-3.5"
           />
           <span className="pointer-events-none absolute right-3 bottom-2.5 font-mono text-[11px] tabular-nums text-zinc-400 dark:text-zinc-500">
             {draft.length}/{MESSAGE_MAX_LEN}
@@ -393,22 +429,23 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
           type="submit"
           disabled={!draft.trim() || sending}
           aria-label="Send message"
-          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-40 transition-colors shrink-0 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white cursor-pointer"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-2 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-40 transition-colors dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white cursor-pointer sm:w-auto sm:px-4"
         >
           <Send className="h-4 w-4" aria-hidden="true" />
           <span className="hidden sm:inline">Send</span>
         </button>
       </div>
-      <div className="mx-auto mt-1.5 max-w-3xl text-[11px] text-zinc-500 dark:text-zinc-400">
-        {recording
-          ? 'Recording voice note — stop to preview, then send.'
-          : voiceNotePreview
-            ? 'Preview the voice note before sending, or discard it.'
-            : mediaBusy
-              ? 'Sending attachment...'
-              : helperHint ||
-                `Images disappear after one view · Voice notes up to ${VOICE_NOTE_MAX_BYTES / 1000} KB.`}
-      </div>
+      {(recording || voiceNotePreview || mediaBusy || helperHint) && (
+        <div className="mx-auto mt-1.5 max-w-3xl text-[11px] text-zinc-500 dark:text-zinc-400">
+          {recording
+            ? 'Recording voice note — stop to preview, then send.'
+            : voiceNotePreview
+              ? 'Preview the voice note before sending, or discard it.'
+              : mediaBusy
+                ? 'Sending attachment...'
+                : helperHint}
+        </div>
+      )}
     </form>
   );
 };

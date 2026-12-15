@@ -1,23 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  Clock,
-  Dices,
-  EyeOff,
-  Mic,
-  Moon,
-  MessageCircle,
-  Plus,
-  Sun,
-  Users,
-  X,
-} from 'lucide-react';
+import { Dices, Moon, Plus, Sun, Users, X } from 'lucide-react';
 import {
   generateRandomAlias,
   sanitizeInterestTag,
   validateProfileInput,
   type GenderOption,
 } from '../shared/chatLogic';
-import type { LiveStats, UserSessionProfile } from '../types/chat';
+import type { UserSessionProfile } from '../types/chat';
 import type { ThemeMode } from '../hooks/useTheme';
 import type { AppSection } from './Navbar';
 import type { FriendsState } from '../types/chat';
@@ -25,7 +14,6 @@ import { ElevnMark } from './ElevnMark';
 import type { ReactNode } from 'react';
 
 interface LandingPageProps {
-  stats: LiveStats;
   theme: ThemeMode;
   onToggleTheme: () => void;
   initialProfile: Omit<UserSessionProfile, 'sessionId'> | null;
@@ -61,7 +49,6 @@ const GENDER_OPTIONS: Array<{ value: GenderOption; label: string }> = [
 ];
 
 export const LandingPage: React.FC<LandingPageProps> = ({
-  stats,
   theme,
   onToggleTheme,
   initialProfile,
@@ -89,33 +76,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [submittingTarget, setSubmittingTarget] = useState<'match' | 'friends' | null>(
     null
   );
-  const [clockText, setClockText] = useState(() =>
-    new Date().toLocaleTimeString([], {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    })
-  );
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setClockText(
-        new Date().toLocaleTimeString([], {
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-        })
-      );
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-
   useEffect(() => {
     if (!showEntryForm) return;
     const dialog = entryDialogRef.current;
     if (!dialog) return;
     dialog.showModal();
-    usernameInputRef.current?.focus();
+    if (window.matchMedia('(pointer: fine)').matches) {
+      usernameInputRef.current?.focus({ preventScroll: true });
+    }
     return () => {
       if (dialog.open) dialog.close();
     };
@@ -175,162 +143,101 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     const res = await onStartChat(check.data, destination);
     setSubmittingTarget(null);
     if (!res.ok) {
-      setFormError(res.error || 'Could not enter elevn11 right now.');
+      setFormError(res.error || 'Could not enter eleven:11 right now.');
     }
   };
 
   return (
     <div
       id="top"
-      className="relative flex min-h-screen flex-col overflow-x-hidden bg-[#F7F6F2] text-zinc-900 dark:bg-[#0B0F0D] dark:text-zinc-100"
+      className="relative flex min-h-screen flex-col overflow-x-hidden bg-gradient-to-br from-[#fffaf1] via-[#fff8ee] to-[#f8e9d8] text-[#242321] dark:from-[#151412] dark:via-[#191817] dark:to-[#1d1b19] dark:text-zinc-100 lg:h-dvh lg:min-h-[640px]"
     >
-      {/* Subtle Architectural Grid + Neutral Ambient Glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 overflow-hidden"
+        className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
       >
-        <div
-          className="absolute inset-0 opacity-[0.38] dark:opacity-[0.16]"
-          style={{
-            backgroundImage:
-              'radial-gradient(circle at 1px 1px, rgba(113,113,122,0.22) 1px, transparent 0)',
-            backgroundSize: '28px 28px',
-          }}
-        />
-        <div className="absolute -top-40 left-1/3 h-[420px] w-[420px] rounded-full bg-emerald-500/10 blur-3xl animate-elevn-ambient-a" />
-        <div className="absolute -bottom-40 right-1/4 h-[380px] w-[380px] rounded-full bg-zinc-400/15 blur-3xl animate-elevn-ambient-b dark:bg-zinc-700/10" />
+        <span className="animate-elevn-ambient-a absolute left-[8%] top-[12%] h-96 w-96 rounded-full bg-gradient-to-br from-[#ff8a2c]/65 via-[#f4b78d]/40 to-transparent blur-3xl dark:from-[#f36b12]/[0.16] dark:via-[#9f4520]/[0.08]" />
+        <span className="animate-elevn-ambient-b absolute right-[2%] top-[48%] h-[28rem] w-[28rem] rounded-full bg-gradient-to-bl from-[#f36b12]/55 via-[#edc09f]/35 to-transparent blur-3xl dark:from-[#ff7a1a]/[0.14] dark:via-[#71351c]/[0.07]" />
       </div>
 
-      {/* Minimal Header */}
-      <header className="relative z-20 mx-auto flex h-18 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
-        <div className="inline-flex items-center gap-3">
-          <ElevnMark size="sm" />
-          <div>
+      <header className="relative z-20 border-b border-[#eadfce] dark:border-zinc-800">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+          <a href="#top" className="inline-flex shrink-0 items-center gap-2.5">
+            <ElevnMark size="sm" />
             <span className="font-display text-lg font-bold tracking-tight text-zinc-950 dark:text-white">
-              elevn11
+              eleven:11
             </span>
-            <span className="ml-2 hidden rounded-md border border-zinc-200 bg-white/80 px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-zinc-500 sm:inline dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
-              ephemeral
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <div className="hidden items-center gap-2 rounded-full border border-zinc-200/90 bg-white/85 px-3 py-1.5 text-xs font-medium text-zinc-600 shadow-2xs backdrop-blur-sm sm:inline-flex dark:border-zinc-800 dark:bg-[#111113]/90 dark:text-zinc-400">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
-            <span className="font-mono tabular-nums text-zinc-900 dark:text-zinc-100">
-              {stats.onlineCount}
-            </span>
-            <span>online</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums">{clockText}</span>
-          </div>
+          </a>
 
           <button
             type="button"
             onClick={onToggleTheme}
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-zinc-200 bg-white/90 px-3.5 text-xs font-medium text-zinc-700 shadow-2xs backdrop-blur-sm hover:bg-white dark:border-zinc-800 dark:bg-[#141416] dark:text-zinc-200 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#e6d6c1] bg-transparent text-zinc-700 transition hover:bg-white/70 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800 sm:w-auto sm:gap-2 sm:px-3"
           >
             {theme === 'dark' ? (
               <>
                 <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
-                <span>Light</span>
+                <span className="hidden text-xs font-medium sm:inline">Light</span>
               </>
             ) : (
               <>
-                <Moon className="h-4 w-4 text-zinc-700" aria-hidden="true" />
-                <span>Dark</span>
+                <Moon className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden text-xs font-medium sm:inline">Dark</span>
               </>
             )}
           </button>
         </div>
       </header>
 
-      {/* Main Entry Stage */}
-      <main className="relative z-10 flex flex-1 items-start lg:items-center">
-        <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:py-14">
-          <div className="grid grid-cols-1 items-center gap-8 sm:gap-10 lg:grid-cols-12 lg:gap-12">
-            {/* Left Editorial & Signal Showcase */}
-            <div className="lg:col-span-6 space-y-6 animate-elevn-fade-up">
+      <main className="relative z-10 flex min-h-0 flex-1 items-start lg:items-center">
+        <div className="relative z-10 mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:py-5">
+          <div className="grid grid-cols-1 items-center gap-8 sm:gap-10 lg:grid-cols-2 lg:gap-16">
+            <section className="space-y-6 lg:space-y-5">
+              <p className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#a94d17] dark:text-orange-300">
+                <span className="animate-elevn-colon font-mono text-sm font-bold tracking-[0.18em]">11:11</span>
+                <span className="h-px w-8 bg-[#e6a16e] dark:bg-orange-900" aria-hidden="true" />
+                A moment to connect
+              </p>
+
               <h1
-                className="font-display font-extrabold tracking-tight text-zinc-950 dark:text-white"
+                className="max-w-2xl font-display font-medium tracking-[-0.045em] text-[#242321] dark:text-white"
                 style={{
-                  fontSize: 'clamp(2.25rem, 6vw, 4rem)',
-                  lineHeight: 1.06,
+                  fontSize: 'clamp(2.8rem, 7.5vw, 5.5rem)',
+                  lineHeight: 0.98,
                   textWrap: 'balance',
                 }}
               >
-                For the nights
+                Take a moment,
                 <br />
-                <span className="text-zinc-500 dark:text-zinc-400">you feel like </span>
-                <span className="text-emerald-600 dark:text-emerald-400">talking.</span>
+                say hello.
               </h1>
 
-              <p className="max-w-lg text-base leading-relaxed text-zinc-600 dark:text-zinc-400">
-                No profiles to perfect and no feed to keep up with. Just a simple way to
-                meet someone new, or catch up with friends.
-              </p>
+              <div className="relative isolate max-w-xl overflow-hidden rounded-2xl border border-[#efddc8] bg-gradient-to-br from-white/75 via-white/45 to-[#ffecd9]/55 px-4 py-3 shadow-sm shadow-[#6c3a1c]/[0.08] backdrop-blur-xl dark:border-white/10 dark:from-white/[0.08] dark:via-white/[0.04] dark:to-orange-300/[0.06] dark:shadow-black/10">
+                <span
+                  aria-hidden="true"
+                  className="animate-elevn-ambient-b absolute z-0 -inset-x-5 -inset-y-4 rounded-full bg-gradient-to-r from-[#ff8a2c]/45 via-[#f4b78d]/30 to-transparent blur-2xl dark:from-orange-300/[0.18] dark:via-[#9f4520]/[0.1]"
+                />
+                <p className="relative z-10 text-base leading-7 text-zinc-600 dark:text-zinc-300 sm:text-lg">
+                  Make room for a one-to-one conversation with someone new. If you both
+                  want to keep in touch, add each other as friends. No feed, no pressure.
+                </p>
+              </div>
 
-              <div className="flex flex-col items-stretch gap-3 pt-1 sm:flex-row sm:items-center sm:gap-4">
+              <div className="flex flex-col items-stretch gap-3 pt-1 sm:flex-row sm:items-center">
                 <button
                   type="button"
                   onClick={openEntryForm}
-                  className="inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-900/10 transition hover:-translate-y-0.5 hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400 sm:w-auto cursor-pointer"
+                  className="inline-flex min-h-[52px] w-full items-center justify-center rounded-lg bg-[#ed6508] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#cf4d00] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f36b12] focus-visible:ring-offset-2 dark:bg-[#ff8738] dark:text-[#24170f] dark:hover:bg-[#ffa45f] sm:w-auto cursor-pointer"
                 >
-                  <span>Start chatting</span>
+                  Start chatting
                 </button>
-                <span className="text-center text-xs text-zinc-500 dark:text-zinc-400 sm:text-left">
-                  No signup needed · You choose what to share
-                </span>
               </div>
 
-              {/* Signal Preview Card */}
-              <div className="max-w-md rounded-2xl border border-zinc-200/90 bg-white/90 p-4 shadow-sm backdrop-blur-md dark:border-zinc-800 dark:bg-[#111113]/95">
-                <div className="flex justify-center">
-                  <ElevnMark size="lg" />
-                </div>
-
-                <div className="mt-4 grid grid-cols-3 gap-2">
-                  <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-2.5 dark:border-zinc-800/80 dark:bg-[#161619]">
-                    <Clock
-                      className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400"
-                      aria-hidden="true"
-                    />
-                    <div className="mt-1.5 text-[11px] font-semibold text-zinc-900 dark:text-zinc-100">
-                      Stranger expiry
-                    </div>
-                    <div className="text-[10px] text-zinc-500 dark:text-zinc-400">
-                      After 30 minutes
-                    </div>
-                  </div>
-                  <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-2.5 dark:border-zinc-800/80 dark:bg-[#161619]">
-                    <EyeOff
-                      className="h-3.5 w-3.5 text-zinc-700 dark:text-zinc-300"
-                      aria-hidden="true"
-                    />
-                    <div className="mt-1.5 text-[11px] font-semibold text-zinc-900 dark:text-zinc-100">
-                      View-Once
-                    </div>
-                    <div className="text-[10px] text-zinc-500 dark:text-zinc-400">
-                      & Incognito
-                    </div>
-                  </div>
-                  <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-2.5 dark:border-zinc-800/80 dark:bg-[#161619]">
-                    <Mic
-                      className="h-3.5 w-3.5 text-zinc-700 dark:text-zinc-300"
-                      aria-hidden="true"
-                    />
-                    <div className="mt-1.5 text-[11px] font-semibold text-zinc-900 dark:text-zinc-100">
-                      Voice + Text
-                    </div>
-                    <div className="text-[10px] text-zinc-500 dark:text-zinc-400">
-                      & Friends DMs
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+              <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                No account needed. Choose a temporary name and begin.
+              </p>
+            </section>
 
             {/* Right welcome panel or profile form */}
             {showEntryForm ? (
@@ -341,9 +248,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 setShowEntryForm(false);
                 setAcceptedTerms(false);
               }}
-              className="fixed inset-0 z-50 m-auto max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-2xl overflow-y-auto rounded-3xl border border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-zinc-950/60 backdrop:backdrop-blur-sm dark:border-zinc-800 dark:bg-[#151916] dark:text-zinc-100"
+              className="fixed inset-0 z-50 m-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-2xl overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-zinc-950/60 backdrop:backdrop-blur-sm dark:border-zinc-800 dark:bg-[#241c16] dark:text-zinc-100 sm:rounded-3xl"
             >
-              <div className="animate-elevn-fade-up p-4 sm:p-6">
+              <div className="animate-elevn-fade-up p-3 sm:p-6">
                 <div className="flex items-start justify-between gap-4 border-b border-zinc-200/80 pb-5 dark:border-zinc-800">
                   <div>
                     <h2 id="entry-dialog-title" className="font-display text-2xl font-bold tracking-tight text-zinc-950 dark:text-white">
@@ -367,7 +274,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     e.preventDefault();
                     void submitEntry('match');
                   }}
-                  className="mt-6 space-y-5"
+                  className="mt-4 space-y-4 sm:mt-6 sm:space-y-5"
                   noValidate
                 >
                   {/* Alias */}
@@ -512,7 +419,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-zinc-200 bg-zinc-50/80 p-3.5 dark:border-zinc-800 dark:bg-[#1B211D]">
+                  <div className="rounded-xl border border-zinc-200 bg-zinc-50/80 p-3.5 dark:border-zinc-800 dark:bg-[#241c16]">
                     <div className="flex items-start gap-3">
                       <input
                         ref={termsCheckboxRef}
@@ -524,7 +431,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                           setAcceptedTerms(event.target.checked);
                           if (event.target.checked) setFormError(null);
                         }}
-                        className="mt-1 h-4 w-4 shrink-0 accent-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:accent-emerald-400 dark:focus-visible:ring-offset-[#1B211D]"
+                        className="mt-1 h-4 w-4 shrink-0 accent-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:accent-emerald-400 dark:focus-visible:ring-offset-[#241c16]"
                       />
                       <div className="text-sm leading-relaxed">
                         <label htmlFor="terms-consent" className="text-zinc-700 dark:text-zinc-200">
@@ -590,66 +497,68 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
             </dialog>
             ) : (
-              <div
-                className="lg:col-span-6 animate-elevn-fade-up"
-                style={{ animationDelay: '70ms' }}
-              >
-                <div className="relative overflow-hidden rounded-3xl border border-zinc-200/90 bg-white p-5 shadow-xl shadow-zinc-950/[0.04] dark:border-zinc-800 dark:bg-[#151916] dark:shadow-black/40 sm:p-8">
+              <div>
+                <div className="border-y border-[#e6d6c1] py-6 dark:border-zinc-700 sm:py-8 lg:py-5">
+                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#a94d17] dark:text-orange-300">
+                    A small guide
+                  </p>
+                  <h2 className="mt-3 max-w-md font-display text-3xl font-semibold leading-tight tracking-tight text-[#252821] dark:text-white sm:text-4xl">
+                    Come as you are. Leave when you’re ready.
+                  </h2>
+
+                  <div className="mt-5 divide-y divide-[#eadfce] dark:divide-zinc-800 lg:mt-4">
+                    <div className="flex gap-4 py-3 lg:py-2.5">
+                      <span className="pt-0.5 font-mono text-xs text-[#a65c31] dark:text-orange-300">
+                        01
+                      </span>
+                      <div>
+                        <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                          Pick a temporary name
+                        </h3>
+                        <p className="mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                          Share only what you’re comfortable sharing.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex gap-4 py-3 lg:py-2.5">
+                      <span className="pt-0.5 font-mono text-xs text-[#a65c31] dark:text-orange-300">
+                        02
+                      </span>
+                      <div>
+                        <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                          Talk one to one
+                        </h3>
+                        <p className="mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                          Meet someone new, or message a friend you’ve made here.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex gap-4 py-3 lg:py-2.5">
+                      <span className="pt-0.5 font-mono text-xs text-[#a65c31] dark:text-orange-300">
+                        03
+                      </span>
+                      <div>
+                        <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                          Keep it on your terms
+                        </h3>
+                        <p className="mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                          End a chat whenever you like. Use Incognito when you want a
+                          conversation not to be saved.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
                   <div
-                    aria-hidden="true"
-                    className="absolute -right-20 -top-24 h-64 w-64 rounded-full bg-emerald-100/80 blur-3xl dark:bg-emerald-900/20"
-                  />
-                  <div className="relative">
-                    <div className="flex items-center justify-between">
-                      <span className="inline-flex items-center gap-2 rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-                        <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                        A little preview
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
-                        <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
-                        {stats.onlineCount} here now
-                      </span>
-                    </div>
-
-                    <div className="mt-6 rounded-2xl border border-zinc-200/80 bg-[#F8F8F5] p-4 dark:border-zinc-800 dark:bg-[#1B211D] sm:mt-8 sm:p-6">
-                      <div className="flex items-center gap-3 border-b border-zinc-200/80 pb-4 dark:border-zinc-800">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                          <ElevnMark size="sm" />
-                        </div>
-                        <div>
-                          <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                            A conversation, not a profile
-                          </p>
-                          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                            Anonymous by design
-                          </p>
-                        </div>
-                      </div>
-                      <div className="space-y-3 pt-5">
-                        <div className="max-w-[85%] rounded-2xl rounded-tl-md bg-white px-4 py-3 text-sm leading-relaxed text-zinc-700 shadow-sm dark:bg-zinc-800 dark:text-zinc-200">
-                          Still up, or is it just me?
-                        </div>
-                        <div className="ml-auto max-w-[85%] rounded-2xl rounded-tr-md bg-emerald-700 px-4 py-3 text-sm leading-relaxed text-white shadow-sm dark:bg-emerald-600">
-                          Not just you. What’s on your mind?
-                        </div>
-                      </div>
-                      <p className="mt-5 text-center text-[11px] text-zinc-400 dark:text-zinc-500">
-                        Just an example — your conversation is yours.
-                      </p>
-                    </div>
-
-                    <div className="mt-6 flex items-center justify-between gap-4">
-                      <p className="max-w-[230px] text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
-                        Drop in as you are. Leave whenever you like.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={openEntryForm}
-                        className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2 text-sm font-semibold text-zinc-800 transition hover:border-emerald-300 hover:bg-emerald-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:border-emerald-800 dark:hover:bg-emerald-950/30 cursor-pointer"
-                      >
-                        Start chatting
-                      </button>
-                    </div>
+                    className="mt-3 border-t border-[#eadfce] pt-3 dark:border-zinc-800"
+                  >
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500 dark:text-zinc-400">
+                      A note on messages
+                    </p>
+                    <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                      Random chats expire after 30 minutes. Friend messages stay saved
+                      unless Incognito is on.
+                    </p>
                   </div>
                 </div>
               </div>
@@ -663,9 +572,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           ref={termsDialogRef}
           aria-labelledby="terms-dialog-title"
           onCancel={() => setShowTerms(false)}
-          className="fixed inset-0 z-[60] m-auto max-h-[85dvh] w-[calc(100%-1.5rem)] max-w-xl overflow-y-auto rounded-3xl border border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-zinc-950/70 backdrop:backdrop-blur-sm dark:border-zinc-800 dark:bg-[#151916] dark:text-zinc-100"
+          className="fixed inset-0 z-[60] m-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-xl overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-zinc-950/70 backdrop:backdrop-blur-sm dark:border-zinc-800 dark:bg-[#241c16] dark:text-zinc-100 sm:rounded-3xl"
         >
-          <div className="p-5 sm:p-7">
+          <div className="p-4 sm:p-7">
             <div className="flex items-start justify-between gap-4 border-b border-zinc-200/80 pb-4 dark:border-zinc-800">
               <div>
                 <h2 id="terms-dialog-title" className="font-display text-xl font-bold tracking-tight">
@@ -707,7 +616,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <section>
                 <h3 className="font-semibold text-zinc-900 dark:text-zinc-100">Use the service responsibly</h3>
                 <p className="mt-1">
-                  Don’t use elevn11 to scam, spam, threaten, or share unlawful or harmful
+                  Don’t use eleven:11 to scam, spam, threaten, or share unlawful or harmful
                   content. You’re responsible for what you choose to send.
                 </p>
               </section>
@@ -742,8 +651,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </dialog>
       )}
 
-      <footer className="relative z-10 border-t border-zinc-200/70 py-4 text-center text-xs text-zinc-500 dark:border-zinc-800/70 dark:text-zinc-500">
-        elevn11 · Random chats expire after 30 minutes · Friend history stays unless Incognito is on
+      <footer className="relative z-10 border-t border-[#eadfce] px-4 py-3 text-center text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-500">
+        eleven:11 · Private conversations. Be kind to each other.
       </footer>
     </div>
   );

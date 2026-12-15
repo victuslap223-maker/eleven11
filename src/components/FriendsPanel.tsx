@@ -78,7 +78,7 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                 type="button"
                 onClick={() => void respond(request.requestId, true)}
                 disabled={busyRequestId !== null}
-                className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-zinc-900 px-2.5 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white cursor-pointer"
+                className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-zinc-900 px-2.5 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white cursor-pointer sm:min-h-8"
               >
                 <Check className="h-3.5 w-3.5" aria-hidden="true" />
                 Accept
@@ -87,7 +87,7 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                 type="button"
                 onClick={() => void respond(request.requestId, false)}
                 disabled={busyRequestId !== null}
-                className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-zinc-300 px-2.5 text-xs font-medium text-zinc-700 hover:bg-white disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 cursor-pointer"
+                className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-zinc-300 px-2.5 text-xs font-medium text-zinc-700 hover:bg-white disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 cursor-pointer sm:min-h-8"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
                 Decline
