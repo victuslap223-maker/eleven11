@@ -1,0 +1,6 @@
+{
+  "name": "Drift99",
+  "description": "Instant anonymous 1-to-1 text chat with strangers worldwide, featuring topic matching, typing indicators, spam protection, and auto-expiring messages.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
