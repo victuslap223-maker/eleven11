@@ -211,7 +211,7 @@ export function useSocketChat() {
   useEffect(() => {
     const chatServerUrl = import.meta.env.VITE_CHAT_SERVER_URL?.trim();
     const socket = io(chatServerUrl || undefined, {
-      transports: ['websocket', 'polling'],
+      transports: ['polling', 'websocket'],
       autoConnect: true,
     });
     socketRef.current = socket;
@@ -284,6 +284,15 @@ export function useSocketChat() {
 
     socket.on('disconnect', () => {
       setConnected(false);
+    });
+
+    socket.on('connect_error', () => {
+      setConnected(false);
+      setErrorNotice(
+        chatServerUrl
+          ? 'Unable to reach the chat server. Check that it is online and allows this website origin.'
+          : 'No chat server is configured for this website. Deploy the server or set VITE_CHAT_SERVER_URL to its HTTPS address and rebuild.'
+      );
     });
 
     socket.on('stats:online', (payload: LiveStats) => {

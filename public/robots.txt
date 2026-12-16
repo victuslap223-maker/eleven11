@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://eleven11.com/sitemap.xml
+Sitemap: https://eleven11.site.je/sitemap.xml
