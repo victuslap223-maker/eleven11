@@ -239,7 +239,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
 
               <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                No account needed. Choose a name and start a new conversation.
+                Meet strangers in anonymous, one-to-one random chat. No sign-up needed—choose a temporary name and start talking.
               </p>
             </section>
 
@@ -533,7 +533,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div>
                 <div className="border-y border-[#e6d6c1] py-6 dark:border-zinc-700 sm:py-8 lg:py-5">
                   <p className="text-xs font-semibold uppercase tracking-[0.14em] text-orange-700 dark:text-orange-300">
-                    A small guide
+                    How 11:11 anonymous chat works
                   </p>
                   <h2 className="mt-3 max-w-md font-display text-3xl font-semibold leading-tight tracking-tight text-[#252821] dark:text-white sm:text-4xl">
                     Come as you are. Leave when you’re ready.
@@ -559,10 +559,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       </span>
                       <div>
                         <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                          Talk one to one
+                          Meet strangers one to one
                         </h3>
                         <p className="mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-                          Meet someone new, or message a friend you’ve made here.
+                          Start a random chat with someone new, or message a friend you’ve made here.
                         </p>
                       </div>
                     </div>
@@ -685,7 +685,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       )}
 
       <footer className="relative z-10 border-t border-[#eadfce] px-4 py-3 text-center text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-500">
-        eleven:11 · Private conversations. Be kind to each other.
+        11:11 Chat · Anonymous stranger chat, no sign-up. Be kind to each other.
       </footer>
     </div>
   );

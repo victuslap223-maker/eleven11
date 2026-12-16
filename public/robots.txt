@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://eleven11.site.je/sitemap.xml
+Sitemap: https://eleven11-chat.vercel.app/sitemap.xml
