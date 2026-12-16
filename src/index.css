@@ -5,30 +5,6 @@
   --font-display: 'Montserrat', system-ui, -apple-system, sans-serif;
   --font-sans: 'Montserrat', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-  --color-zinc-50: #fffaf1;
-  --color-zinc-100: #f7efdf;
-  --color-zinc-200: #e9ddca;
-  --color-zinc-300: #d7c6ae;
-  --color-zinc-400: #a99983;
-  --color-zinc-500: #776b5d;
-  --color-zinc-600: #5e5448;
-  --color-zinc-700: #453b31;
-  --color-zinc-800: #30271f;
-  --color-zinc-900: #221b15;
-  --color-zinc-950: #17120e;
-  --color-emerald-50: #fff2e5;
-  --color-emerald-100: #ffe3c9;
-  --color-emerald-200: #ffc899;
-  --color-emerald-300: #ffa766;
-  --color-emerald-400: #ff8738;
-  --color-emerald-500: #f36b12;
-  --color-emerald-600: #dc5104;
-  --color-emerald-700: #b94108;
-  --color-emerald-800: #91360d;
-  --color-emerald-900: #6d2c10;
-  --color-emerald-950: #3a190a;
-  --color-sky-100: #ffead8;
-  --color-sky-500: #f36b12;
 }
 
 @layer base {
@@ -65,8 +41,468 @@
   }
 
   .dark body {
-    background-color: #17120e;
-    color: #fffaf1;
+    background-color: #000;
+    color: #f5f5f5;
+  }
+
+  .space-backdrop {
+    background-color: transparent;
+    perspective: 1200px;
+  }
+
+  .space-backdrop::before {
+    position: absolute;
+    inset: -8%;
+    z-index: 0;
+    background-image:
+      radial-gradient(1.5px 1.5px at 24px 32px, rgb(145 72 26 / 72%) 55%, transparent 100%),
+      radial-gradient(1px 1px at 70px 96px, rgb(237 101 8 / 78%) 55%, transparent 100%),
+      radial-gradient(2px 2px at 122px 151px, rgb(145 72 26 / 58%) 55%, transparent 100%);
+    background-size: 190px 210px, 280px 310px, 390px 420px;
+    content: "";
+    opacity: 0.5;
+    pointer-events: none;
+    transform: translateZ(-90px) scale(1.1);
+    animation: starParallax 85s linear infinite alternate;
+  }
+
+  .space-backdrop::after {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background:
+      radial-gradient(ellipse at 78% 40%, rgb(237 101 8 / 12%), transparent 42%),
+      radial-gradient(ellipse at 22% 68%, rgb(255 135 56 / 10%), transparent 38%),
+      radial-gradient(ellipse at 50% 100%, rgb(126 42 5 / 8%), transparent 50%);
+    content: "";
+    pointer-events: none;
+    animation: nebulaDrift 28s ease-in-out infinite alternate;
+  }
+
+  .space-orbit,
+  .space-planet,
+  .space-horizon,
+  .space-meteor,
+  .space-comet {
+    position: absolute;
+    display: block;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .space-orbit {
+    border: 1px solid rgb(237 101 8 / 18%);
+    border-radius: 50%;
+  }
+
+  .space-orbit-one {
+    top: 16%;
+    right: -9%;
+    width: min(76vw, 1000px);
+    height: min(38vw, 460px);
+    animation: orbitFloat 25s ease-in-out infinite;
+  }
+
+  .space-orbit-one::after {
+    position: absolute;
+    top: 21%;
+    right: 17%;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ed6508;
+    box-shadow: 0 0 20px 4px rgb(237 101 8 / 35%);
+    content: "";
+  }
+
+  .space-orbit-two {
+    top: 23%;
+    right: -3%;
+    width: min(56vw, 740px);
+    height: min(26vw, 320px);
+    border-color: rgb(145 72 26 / 12%);
+    animation: orbitFloat 34s ease-in-out infinite reverse;
+  }
+
+  .space-planet {
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 24% 26%, rgb(255 255 255 / 90%) 0 0.6%, transparent 6%),
+      radial-gradient(circle at 66% 57%, rgb(80 35 13 / 16%) 0 2%, transparent 5%),
+      repeating-linear-gradient(158deg, transparent 0 21px, rgb(255 255 255 / 13%) 24px, transparent 31px),
+      radial-gradient(ellipse at 31% 24%, rgb(255 255 255 / 88%) 0 1%, transparent 16%),
+      radial-gradient(circle at 34% 30%, #ffe6c4 0, #ffb36b 20%, #ed6508 42%, #aa4b15 66%, #672c0b 87%, #3b1a08 100%);
+    box-shadow:
+      inset -22px -18px 38px rgb(65 33 12 / 35%),
+      inset 8px 8px 20px rgb(255 255 255 / 42%),
+      0 0 76px rgb(237 101 8 / 18%);
+    opacity: 0.72;
+    transform-style: preserve-3d;
+  }
+
+  .space-planet-one {
+    top: 18%;
+    right: 2%;
+    width: clamp(170px, 20vw, 280px);
+    animation: planetFloat 18s ease-in-out infinite;
+  }
+
+  .space-planet-one::before {
+    position: absolute;
+    inset: -20% -37%;
+    border: 2px solid rgb(237 101 8 / 38%);
+    border-right-color: rgb(237 101 8 / 12%);
+    border-bottom-color: rgb(237 101 8 / 18%);
+    border-radius: 50%;
+    content: "";
+    transform: rotateX(68deg) rotateZ(-19deg);
+    box-shadow: 0 0 16px rgb(237 101 8 / 14%);
+  }
+
+  .space-planet-one::after {
+    position: absolute;
+    inset: 5% 12% 45% 16%;
+    border-radius: 50%;
+    background: linear-gradient(145deg, rgb(255 255 255 / 34%), transparent 62%);
+    content: "";
+    filter: blur(6px);
+  }
+
+  .space-planet-two {
+    top: 63%;
+    right: 6%;
+    width: clamp(24px, 3.5vw, 48px);
+    background: radial-gradient(circle at 32% 28%, #fff8ec, #ff8738 38%, #a34a15 76%, #672c0b);
+    box-shadow: 0 0 28px rgb(237 101 8 / 30%);
+    animation: planetFloat 12s ease-in-out infinite reverse;
+  }
+
+  .space-horizon {
+    left: -18%;
+    width: 136%;
+    border-radius: 50%;
+    opacity: 0.5;
+    transform-style: preserve-3d;
+  }
+
+  .space-horizon-back {
+    bottom: -34%;
+    height: min(48vh, 500px);
+    border-top: 1px solid rgb(237 101 8 / 18%);
+    background:
+      radial-gradient(ellipse at 50% 0%, rgb(255 135 56 / 10%), transparent 55%),
+      linear-gradient(180deg, rgb(255 234 214 / 46%), rgb(255 250 241 / 12%) 66%);
+    box-shadow: 0 -12px 70px rgb(237 101 8 / 8%);
+    transform: perspective(900px) rotateX(22deg);
+    animation: horizonFloat 24s ease-in-out infinite alternate;
+  }
+
+  .space-horizon-front {
+    bottom: -48%;
+    left: 15%;
+    width: 112%;
+    height: min(36vh, 380px);
+    border-top: 1px solid rgb(237 101 8 / 12%);
+    background: linear-gradient(180deg, rgb(255 250 241 / 36%), rgb(255 250 241 / 8%) 58%);
+    transform: perspective(900px) rotateX(26deg);
+    animation: horizonFloat 30s ease-in-out infinite alternate-reverse;
+  }
+
+  .space-meteor {
+    width: 130px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgb(237 101 8 / 75%), rgb(80 35 13 / 55%));
+    box-shadow: 0 0 12px rgb(237 101 8 / 25%);
+    opacity: 0;
+  }
+
+  .space-meteor-one {
+    top: 28%;
+    left: -12%;
+    animation: cosmicMeteor 18s linear infinite;
+  }
+
+  .space-meteor-two {
+    top: 55%;
+    left: -12%;
+    animation: cosmicMeteor 23s 9s linear infinite;
+  }
+
+  .space-comet {
+    width: clamp(180px, 24vw, 320px);
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgb(237 101 8 / 25%), rgb(237 101 8 / 86%), rgb(255 255 255 / 95%));
+    box-shadow: 0 0 18px rgb(237 101 8 / 40%);
+    opacity: 0;
+  }
+
+  .space-comet::after {
+    position: absolute;
+    top: -2px;
+    right: -1px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 0 8px 3px rgb(255 135 56 / 82%);
+    content: "";
+  }
+
+  .space-comet-one {
+    top: 23%;
+    left: -28%;
+    animation: cosmicMeteor 28s 4s linear infinite;
+  }
+
+  .dark .space-backdrop {
+    background-color: #000;
+    perspective: 1200px;
+    background-image:
+      radial-gradient(1px 1px at 8% 13%, rgb(255 255 255 / 75%) 50%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 17% 72%, rgb(255 135 56 / 85%) 50%, transparent 100%),
+      radial-gradient(1px 1px at 26% 38%, rgb(255 255 255 / 65%) 50%, transparent 100%),
+      radial-gradient(1px 1px at 37% 84%, rgb(255 255 255 / 70%) 50%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 48% 21%, rgb(255 135 56 / 80%) 50%, transparent 100%),
+      radial-gradient(1px 1px at 59% 61%, rgb(255 255 255 / 70%) 50%, transparent 100%),
+      radial-gradient(1px 1px at 69% 31%, rgb(255 255 255 / 80%) 50%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 78% 79%, rgb(255 135 56 / 80%) 50%, transparent 100%),
+      radial-gradient(1px 1px at 89% 19%, rgb(255 255 255 / 65%) 50%, transparent 100%),
+      radial-gradient(1px 1px at 94% 57%, rgb(255 255 255 / 70%) 50%, transparent 100%);
+    background-size: 140% 140%;
+    animation: spaceDrift 70s ease-in-out infinite alternate;
+  }
+
+  .dark .space-backdrop::before {
+    position: absolute;
+    inset: -8%;
+    z-index: 0;
+    background-image:
+      radial-gradient(1.5px 1.5px at 24px 32px, rgb(255 255 255 / 90%) 55%, transparent 100%),
+      radial-gradient(1px 1px at 70px 96px, rgb(255 135 56 / 82%) 55%, transparent 100%),
+      radial-gradient(2px 2px at 122px 151px, rgb(255 255 255 / 72%) 55%, transparent 100%);
+    background-size: 190px 210px, 280px 310px, 390px 420px;
+    content: "";
+    opacity: 0.62;
+    pointer-events: none;
+    transform: translateZ(-90px) scale(1.1);
+    animation: starParallax 85s linear infinite alternate;
+  }
+
+  .dark .space-backdrop::after {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background:
+      radial-gradient(ellipse at 78% 40%, rgb(237 101 8 / 20%), transparent 42%),
+      radial-gradient(ellipse at 22% 68%, rgb(255 135 56 / 14%), transparent 38%),
+      radial-gradient(ellipse at 50% 100%, rgb(126 42 5 / 12%), transparent 50%);
+    content: "";
+    pointer-events: none;
+    animation: nebulaDrift 28s ease-in-out infinite alternate;
+  }
+
+  .dark .space-orbit,
+  .dark .space-planet,
+  .dark .space-horizon,
+  .dark .space-meteor {
+    position: absolute;
+    display: block;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .dark .space-orbit {
+    border: 1px solid rgb(255 135 56 / 12%);
+    border-radius: 50%;
+  }
+
+  .dark .space-orbit-one {
+    top: 16%;
+    right: -9%;
+    width: min(76vw, 1000px);
+    height: min(38vw, 460px);
+    animation: orbitFloat 25s ease-in-out infinite;
+  }
+
+  .dark .space-orbit-one::after {
+    position: absolute;
+    top: 21%;
+    right: 17%;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ff8738;
+    box-shadow: 0 0 20px 4px rgb(237 101 8 / 35%);
+    content: "";
+  }
+
+  .dark .space-orbit-two {
+    top: 23%;
+    right: -3%;
+    width: min(56vw, 740px);
+    height: min(26vw, 320px);
+    border-color: rgb(255 255 255 / 8%);
+    animation: orbitFloat 34s ease-in-out infinite reverse;
+  }
+
+  .dark .space-planet {
+    aspect-ratio: 1;
+    border-radius: 50%;
+    opacity: 1;
+    background:
+      radial-gradient(circle at 24% 26%, rgb(255 255 255 / 80%) 0 0.6%, transparent 6%),
+      radial-gradient(circle at 66% 57%, rgb(0 0 0 / 48%) 0 2%, transparent 5%),
+      repeating-linear-gradient(158deg, transparent 0 21px, rgb(255 195 117 / 8%) 24px, transparent 31px),
+      radial-gradient(ellipse at 31% 24%, rgb(255 227 177 / 90%) 0 1%, transparent 16%),
+      radial-gradient(circle at 34% 30%, #ffc17a 0, #ff8738 20%, #ed6508 42%, #852d06 66%, #1a0802 87%, #000 100%);
+    box-shadow:
+      inset -22px -18px 38px rgb(0 0 0 / 78%),
+      inset 8px 8px 20px rgb(255 195 117 / 28%),
+      0 0 76px rgb(237 101 8 / 22%);
+    transform-style: preserve-3d;
+  }
+
+  .dark .space-planet-one {
+    top: 18%;
+    right: 2%;
+    width: clamp(170px, 23vw, 320px);
+    animation: planetFloat 18s ease-in-out infinite;
+  }
+
+  .dark .space-planet-one::before {
+    position: absolute;
+    inset: -20% -37%;
+    border: 2px solid rgb(255 190 120 / 48%);
+    border-right-color: rgb(255 135 56 / 14%);
+    border-bottom-color: rgb(255 135 56 / 20%);
+    border-radius: 50%;
+    content: "";
+    transform: rotateX(68deg) rotateZ(-19deg);
+    box-shadow: 0 0 16px rgb(237 101 8 / 18%);
+  }
+
+  .dark .space-planet-one::after {
+    position: absolute;
+    inset: 5% 12% 45% 16%;
+    border-radius: 50%;
+    background: linear-gradient(145deg, rgb(255 255 255 / 24%), transparent 62%);
+    content: "";
+    filter: blur(6px);
+  }
+
+  .dark .space-planet-two {
+    top: 63%;
+    right: 6%;
+    width: clamp(24px, 3.5vw, 48px);
+    background: radial-gradient(circle at 32% 28%, #fff1d6, #ff8738 38%, #6b2707 76%, #100400);
+    box-shadow: 0 0 28px rgb(255 135 56 / 45%);
+    animation: planetFloat 12s ease-in-out infinite reverse;
+  }
+
+  .dark .space-horizon {
+    left: -18%;
+    width: 136%;
+    border-radius: 50%;
+    opacity: 1;
+    transform-style: preserve-3d;
+  }
+
+  .dark .space-horizon-back {
+    bottom: -34%;
+    height: min(48vh, 500px);
+    border-top: 1px solid rgb(255 135 56 / 22%);
+    background:
+      radial-gradient(ellipse at 50% 0%, rgb(255 135 56 / 14%), transparent 55%),
+      linear-gradient(180deg, rgb(0 0 0 / 94%), #000 66%);
+    box-shadow: 0 -12px 70px rgb(237 101 8 / 12%);
+    transform: perspective(900px) rotateX(22deg);
+    animation: horizonFloat 24s ease-in-out infinite alternate;
+  }
+
+  .dark .space-horizon-front {
+    bottom: -48%;
+    left: 15%;
+    width: 112%;
+    height: min(36vh, 380px);
+    border-top: 1px solid rgb(255 135 56 / 16%);
+    background: linear-gradient(180deg, rgb(0 0 0 / 96%), #000 58%);
+    transform: perspective(900px) rotateX(26deg);
+    animation: horizonFloat 30s ease-in-out infinite alternate-reverse;
+  }
+
+  .dark .space-meteor {
+    width: 130px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgb(255 135 56 / 80%), white);
+    box-shadow: 0 0 12px rgb(255 135 56 / 50%);
+    opacity: 0;
+  }
+
+  .dark .space-meteor-one {
+    top: 28%;
+    left: -12%;
+    animation: cosmicMeteor 18s linear infinite;
+  }
+
+  .dark .space-meteor-two {
+    top: 55%;
+    left: -12%;
+    animation: cosmicMeteor 23s 9s linear infinite;
+  }
+
+  .dark .space-comet {
+    background: linear-gradient(90deg, transparent, rgb(255 135 56 / 28%), rgb(255 135 56 / 90%), white);
+    box-shadow: 0 0 22px rgb(255 135 56 / 56%);
+  }
+
+  .dark .space-comet::after {
+    box-shadow: 0 0 10px 4px rgb(255 135 56 / 90%);
+  }
+
+  .dark .space-content {
+    position: relative;
+    z-index: 1;
+  }
+
+  @media (max-width: 767px) {
+    .space-planet-one,
+    .dark .space-planet-one {
+      top: 52%;
+      right: -10%;
+      width: clamp(170px, 54vw, 230px);
+    }
+
+    .space-planet-two,
+    .dark .space-planet-two {
+      top: 69%;
+      right: auto;
+      left: 12%;
+      width: 30px;
+    }
+
+    .space-orbit-one,
+    .dark .space-orbit-one {
+      top: 50%;
+      right: -42%;
+      width: 100vw;
+      height: 52vw;
+    }
+
+    .space-orbit-two,
+    .dark .space-orbit-two {
+      top: 54%;
+      right: -32%;
+      width: 82vw;
+      height: 42vw;
+    }
+
+    .space-comet-one,
+    .dark .space-comet-one {
+      top: 33%;
+      left: -65%;
+      width: 190px;
+    }
   }
 
   @media (max-width: 767px) {
@@ -82,6 +518,96 @@
   }
 }
 
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.dark textarea {
+  background-color: #000 !important;
+  caret-color: #fff;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):-webkit-autofill,
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):-webkit-autofill:hover,
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):-webkit-autofill:focus {
+  background-color: #000 !important;
+  box-shadow: 0 0 0 1000px #000 inset !important;
+  caret-color: #fff !important;
+  -webkit-box-shadow: 0 0 0 1000px #000 inset !important;
+  -webkit-text-fill-color: #fff !important;
+}
+
+@keyframes spaceDrift {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 100% 100%;
+  }
+}
+
+@keyframes starParallax {
+  from {
+    background-position: 0 0, 0 0, 0 0;
+    transform: translate3d(-1.5%, 0, -90px) scale(1.1);
+  }
+  to {
+    background-position: 90px 50px, -70px 90px, 55px -80px;
+    transform: translate3d(1.5%, 1%, -90px) scale(1.13);
+  }
+}
+
+@keyframes nebulaDrift {
+  from {
+    opacity: 0.65;
+    transform: translate3d(-1.5%, 0, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(1.5%, 1%, 0) scale(1.06);
+  }
+}
+
+@keyframes orbitFloat {
+  0%, 100% {
+    transform: rotate(-18deg) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: rotate(-14deg) translate3d(-1%, 1%, 0);
+  }
+}
+
+@keyframes planetFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-4deg);
+  }
+  50% {
+    transform: translate3d(0, -14px, 20px) rotate(3deg);
+  }
+}
+
+@keyframes horizonFloat {
+  from {
+    margin-left: -1%;
+  }
+  to {
+    margin-left: 1%;
+  }
+}
+
+@keyframes cosmicMeteor {
+  0%, 72%, 100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(-35deg);
+  }
+  74% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 0;
+    transform: translate3d(120vw, 42vh, 0) rotate(-35deg);
+  }
+}
+
 @keyframes elevnPulse {
   0%, 100% {
     opacity: 0.45;
@@ -90,17 +616,6 @@
   50% {
     opacity: 1;
     transform: scaleY(1.08);
-  }
-}
-
-@keyframes elevnColon {
-  0%, 100% {
-    opacity: 0.35;
-    transform: scale(0.9);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.15);
   }
 }
 
@@ -181,11 +696,11 @@
 
 @keyframes incognitoPulse {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(168, 85, 247, 0.12);
+    box-shadow: 0 0 0 0 rgba(255, 135, 56, 0.12);
     transform: scale(1);
   }
   50% {
-    box-shadow: 0 0 0 7px rgba(168, 85, 247, 0.18);
+    box-shadow: 0 0 0 7px rgba(255, 135, 56, 0.18);
     transform: scale(1.04);
   }
 }
@@ -225,10 +740,6 @@
 
 .animate-elevn-bar {
   animation: elevnPulse 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
-.animate-elevn-colon {
-  animation: elevnColon 1.6s ease-in-out infinite;
 }
 
 .animate-elevn-search-logo {
@@ -286,7 +797,6 @@
     scroll-behavior: auto;
   }
   .animate-elevn-bar,
-  .animate-elevn-colon,
   .animate-elevn-search-logo,
   .animate-elevn-search-signal,
   .animate-elevn-ambient-a,

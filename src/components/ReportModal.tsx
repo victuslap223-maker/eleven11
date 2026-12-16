@@ -81,7 +81,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
       aria-modal="true"
       aria-labelledby="report-modal-title"
     >
-      <div className="max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xl dark:border-zinc-800 dark:bg-[#141416] sm:p-6">
+      <div className="max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xl dark:border-zinc-800 dark:bg-black sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <ShieldAlert
@@ -122,7 +122,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                   key={item.value}
                   className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${
                     selected
-                      ? 'border-zinc-900 bg-zinc-50 dark:border-zinc-400 dark:bg-zinc-800/70'
+                      ? 'border-zinc-900 bg-zinc-50 dark:border-orange-400 dark:bg-orange-950/40'
                       : 'border-zinc-200 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-800/40'
                   }`}
                 >
@@ -159,7 +159,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
               value={details}
               onChange={(e) => setDetails(e.target.value)}
               placeholder="Briefly describe what happened..."
-              className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-600"
+              className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-black dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-600"
             />
           </div>
 

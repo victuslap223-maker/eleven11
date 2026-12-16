@@ -19,6 +19,7 @@ import {
 test('validateProfileInput accepts valid profile and normalizes interests', () => {
   const result = validateProfileInput({
     username: '  Alex_99  ',
+    age: 24,
     gender: 'male',
     preferredGender: 'female',
     interests: ['Music', 'music', 'Coding!', 'A', 'Movies'],
@@ -27,10 +28,20 @@ test('validateProfileInput accepts valid profile and normalizes interests', () =
   assert.equal(result.ok, true);
   if (result.ok) {
     assert.equal(result.data.username, 'Alex_99');
+    assert.equal(result.data.age, 24);
     assert.equal(result.data.gender, 'male');
     assert.equal('preferredGender' in result.data, false);
     assert.deepEqual(result.data.interests, ['music', 'coding', 'movies']);
   }
+});
+
+test('validateProfileInput allows an unset age and rejects invalid ages', () => {
+  const unsetAge = validateProfileInput({ username: 'Alex' });
+  assert.equal(unsetAge.ok, true);
+  if (unsetAge.ok) assert.equal(unsetAge.data.age, null);
+
+  assert.equal(validateProfileInput({ username: 'Alex', age: 12 }).ok, false);
+  assert.equal(validateProfileInput({ username: 'Alex', age: 24.5 }).ok, false);
 });
 
 test('validateProfileInput rejects short or unsafe usernames', () => {

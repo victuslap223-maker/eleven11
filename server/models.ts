@@ -4,6 +4,7 @@ import { MESSAGE_TTL_SECONDS } from '../src/shared/chatLogic.ts';
 export interface ISession extends Document {
   sessionId: string;
   username: string;
+  age: number | null;
   gender: 'unspecified' | 'male' | 'female' | 'non-binary';
   interests: string[];
   status: 'idle' | 'searching' | 'chatting';
@@ -16,6 +17,7 @@ const SessionSchema = new Schema<ISession>(
   {
     sessionId: { type: String, required: true, unique: true, index: true },
     username: { type: String, required: true, minlength: 2, maxlength: 24 },
+    age: { type: Number, default: null, min: 13, max: 120 },
     gender: {
       type: String,
       enum: ['unspecified', 'male', 'female', 'non-binary'],
@@ -41,6 +43,7 @@ export interface IChatRoom extends Document {
   participants: Array<{
     sessionId: string;
     username: string;
+    age: number | null;
     gender: string;
     interests: string[];
   }>;
@@ -58,6 +61,7 @@ const ChatRoomSchema = new Schema<IChatRoom>(
       {
         sessionId: { type: String, required: true },
         username: { type: String, required: true },
+        age: { type: Number, default: null, min: 13, max: 120 },
         gender: { type: String, default: 'unspecified' },
         interests: { type: [String], default: [] },
       },

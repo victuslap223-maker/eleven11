@@ -3,12 +3,14 @@ export type ReportReason = 'spam' | 'harassment' | 'inappropriate' | 'other';
 
 export interface UserProfileInput {
   username: string;
+  age?: unknown;
   gender?: GenderOption;
   interests?: string[];
 }
 
 export interface ValidatedUserProfile {
   username: string;
+  age: number | null;
   gender: GenderOption;
   interests: string[];
 }
@@ -18,6 +20,7 @@ export interface QueuedSeeker {
   friendId?: string;
   socketId: string;
   username: string;
+  age?: number | null;
   gender: GenderOption;
   interests: string[];
   queuedAt: number;
@@ -355,6 +358,19 @@ export function validateProfileInput(
     };
   }
 
+  let age: number | null = null;
+  if (record.age !== undefined && record.age !== null && record.age !== '') {
+    if (
+      typeof record.age !== 'number' ||
+      !Number.isInteger(record.age) ||
+      record.age < 13 ||
+      record.age > 120
+    ) {
+      return { ok: false, error: 'Age must be a whole number between 13 and 120.' };
+    }
+    age = record.age;
+  }
+
   const gender: GenderOption =
     typeof record.gender === 'string' && ALLOWED_GENDERS.has(record.gender as GenderOption)
       ? (record.gender as GenderOption)
@@ -366,6 +382,7 @@ export function validateProfileInput(
     ok: true,
     data: {
       username: rawUsername,
+      age,
       gender,
       interests,
     },

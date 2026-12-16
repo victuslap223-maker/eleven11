@@ -106,15 +106,15 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
               onClick={() => onSelectFriend?.(friend.friendId)}
               className={`group flex w-full items-center justify-between gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer ${
                 isSelected
-                  ? 'border-zinc-400 bg-zinc-100 shadow-2xs dark:border-zinc-600 dark:bg-zinc-800/90'
-                  : 'border-zinc-200/90 bg-zinc-50/70 hover:border-zinc-300 hover:bg-white dark:border-zinc-800 dark:bg-[#161619] dark:hover:border-zinc-700 dark:hover:bg-zinc-900'
+                  ? 'border-zinc-400 bg-zinc-100 shadow-2xs dark:border-orange-500/60 dark:bg-orange-950/40'
+                  : 'border-zinc-200/90 bg-zinc-50/70 hover:border-zinc-300 hover:bg-white dark:border-zinc-800 dark:bg-black dark:hover:border-zinc-700 dark:hover:bg-black'
               }`}
             >
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-200/80 font-display text-xs font-bold text-zinc-800 dark:bg-zinc-800 dark:text-zinc-100">
+                <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-200/80 font-display text-xs font-bold text-zinc-800 dark:bg-black dark:text-zinc-100">
                   {initial}
                   <span
-                    className={`absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-[#161619] ${
+                    className={`absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-black ${
                       friend.online ? 'bg-emerald-500' : 'bg-zinc-400 dark:bg-zinc-600'
                     }`}
                     aria-hidden="true"

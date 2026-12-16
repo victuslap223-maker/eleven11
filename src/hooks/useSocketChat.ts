@@ -35,6 +35,7 @@ interface ResumedRoomSnapshot {
   matchedAt: number;
   profile: {
     username: string;
+    age: number | null;
     gender: UserSessionProfile['gender'];
     interests: string[];
   };
@@ -135,6 +136,7 @@ export function useSocketChat() {
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
   const [blockedCount, setBlockedCount] = useState<number>(0);
   const [friendsState, setFriendsState] = useState<FriendsState>(EMPTY_FRIENDS_STATE);
+  const [friendsStateLoaded, setFriendsStateLoaded] = useState(false);
   const [partnerFriendStatus, setPartnerFriendStatus] =
     useState<PartnerFriendStatus>('none');
   const [partnerFriendRequestId, setPartnerFriendRequestId] = useState<string | null>(null);
@@ -234,6 +236,7 @@ export function useSocketChat() {
               }
             }
             setFriendsState(ack.state);
+            setFriendsStateLoaded(true);
           } else {
             setErrorNotice(
               timeoutError
@@ -297,6 +300,7 @@ export function useSocketChat() {
         Array.isArray(payload.outgoingRequests)
       ) {
         setFriendsState(payload);
+        setFriendsStateLoaded(true);
         if (activeFriendIdRef.current) {
           const updatedFriend = payload.friends.find(
             (friend) => friend.friendId === activeFriendIdRef.current
@@ -744,6 +748,41 @@ export function useSocketChat() {
       });
     },
     [sessionId]
+  );
+
+  const updateProfile = useCallback(
+    (
+      input: Omit<UserSessionProfile, 'sessionId'>
+    ): Promise<{ ok: boolean; error?: string }> =>
+      new Promise((resolve) => {
+        const socket = socketRef.current;
+        if (!socket?.connected) {
+          resolve({ ok: false, error: 'Connection is unavailable. Please try again.' });
+          return;
+        }
+
+        socket.timeout(5000).emit(
+          'session:update_profile',
+          input,
+          (
+            timeoutError: Error | null,
+            ack: { ok?: boolean; error?: string }
+          ) => {
+            if (timeoutError) {
+              resolve({ ok: false, error: 'Saving your profile timed out. Please try again.' });
+              return;
+            }
+            if (!ack?.ok) {
+              resolve({ ok: false, error: ack?.error || 'Could not save your profile.' });
+              return;
+            }
+
+            setProfile((current) => (current ? { ...current, ...input } : current));
+            resolve({ ok: true });
+          }
+        );
+      }),
+    []
   );
 
   const resumeSession = useCallback(
@@ -1309,6 +1348,7 @@ export function useSocketChat() {
     incognito,
     incognitoChangedByPartner,
     friendsState,
+    friendsStateLoaded,
     partnerFriendStatus,
     partnerFriendRequestId,
     activeFriendChat,
@@ -1319,6 +1359,7 @@ export function useSocketChat() {
     errorNotice,
     blockedCount,
     startSearching,
+    updateProfile,
     resumeSession,
     cancelSearching,
     sendMessage,

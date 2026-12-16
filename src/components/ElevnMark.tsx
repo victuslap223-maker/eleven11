@@ -26,10 +26,10 @@ export const ElevnMark: React.FC<ElevnMarkProps> = ({ size = 'sm', searching = f
   return (
     <div
       aria-hidden="true"
-      className="relative flex h-40 w-full max-w-sm items-center justify-center overflow-hidden rounded-3xl border border-[#f0d7c0] bg-gradient-to-br from-white via-[#fff8ef] to-[#f7e7d6] shadow-sm dark:border-orange-900/40 dark:from-[#1b1a18] dark:via-[#201e1c] dark:to-[#24211e]"
+      className="relative flex h-40 w-full max-w-sm items-center justify-center overflow-hidden rounded-3xl border border-[#f0d7c0] bg-gradient-to-br from-white via-[#fff8ef] to-[#f7e7d6] shadow-sm dark:border-orange-500/30 dark:bg-black dark:from-black dark:via-black dark:to-black"
     >
       <div
-        className="absolute inset-x-10 top-1/2 h-px -translate-y-1/2 bg-gradient-to-r from-transparent via-[#ed6508]/35 to-transparent"
+        className="absolute inset-x-10 top-1/2 h-px -translate-y-1/2 bg-gradient-to-r from-transparent via-orange-500/40 to-transparent"
         aria-hidden="true"
       />
       {[0, 1].map((side) => (
@@ -56,10 +56,10 @@ export const ElevnMark: React.FC<ElevnMarkProps> = ({ size = 'sm', searching = f
         <img
           src="/newfavicon/web-app-manifest-192x192.png"
           alt=""
-          className="animate-elevn-search-logo h-16 w-16 rounded-2xl bg-[#fffaf1] object-contain shadow-[0_8px_24px_rgba(70,35,12,0.18)]"
+          className="animate-elevn-search-logo h-16 w-16 rounded-2xl bg-[#fffaf1] object-contain shadow-[0_8px_24px_rgba(70,35,12,0.18)] dark:bg-black dark:shadow-[0_8px_24px_rgba(109,40,217,0.2)]"
         />
-        <span className="mt-1 font-mono text-sm font-bold tracking-[0.34em] text-[#34251c] dark:text-[#fff1e5]">
-          11<span className="animate-elevn-colon text-[#ed6508] dark:text-[#ff8738]">:</span>11
+        <span className="mt-1 font-mono text-sm font-bold tracking-[0.34em] text-[#34251c] dark:text-white">
+          11<span className="text-[#ed6508] dark:text-[#ff8738]">:</span>11
         </span>
       </div>
     </div>

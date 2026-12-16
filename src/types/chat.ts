@@ -11,6 +11,7 @@ export interface LiveStats {
 export interface PartnerInfo {
   sessionId: string;
   username: string;
+  age: number | null;
   gender: GenderOption;
   interests: string[];
   online: boolean;
@@ -59,6 +60,7 @@ export interface ChatMessageItem {
 export interface UserSessionProfile {
   sessionId: string;
   username: string;
+  age?: number | null;
   gender: GenderOption;
   interests: string[];
 }

@@ -100,10 +100,10 @@ export const FriendsHub: React.FC<FriendsHubProps> = ({
 
   return (
     <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col px-2 py-2 sm:px-6 sm:py-5">
-      <div className="flex min-h-0 flex-1 overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-sm dark:border-zinc-800 dark:bg-[#111113] md:min-h-[540px] md:rounded-2xl">
+      <div className="flex min-h-0 flex-1 overflow-hidden rounded-xl border border-zinc-200/90 bg-white shadow-sm dark:border-zinc-800 dark:bg-black md:min-h-[540px] md:rounded-2xl">
         {/* Left Directory Rail */}
         <aside
-          className={`min-h-0 w-full shrink-0 overflow-y-auto border-r border-zinc-200/80 bg-[#fffaf1]/60 p-4 dark:border-zinc-800 dark:bg-[#201912] sm:p-5 md:w-80 ${
+          className={`min-h-0 w-full shrink-0 overflow-y-auto border-r border-zinc-200/80 bg-[#fffaf1]/60 p-4 dark:border-zinc-800 dark:bg-black sm:p-5 md:w-80 ${
             activeFriendChat ? 'hidden md:block' : 'block'
           }`}
         >
@@ -125,12 +125,12 @@ export const FriendsHub: React.FC<FriendsHubProps> = ({
               className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${
                 connected
                   ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-                  : 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
+                  : 'bg-zinc-100 text-zinc-700 dark:bg-black dark:text-zinc-300'
               }`}
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
-                  connected ? 'bg-emerald-500' : 'bg-amber-500'
+                  connected ? 'bg-emerald-500' : 'bg-zinc-500'
                 }`}
                 aria-hidden="true"
               />
@@ -149,13 +149,13 @@ export const FriendsHub: React.FC<FriendsHubProps> = ({
 
         {/* Right Direct Chat Stage */}
         <section
-          className={`flex min-h-0 min-w-0 flex-1 flex-col bg-[#fffaf1] dark:bg-[#151412] ${
+          className={`flex min-h-0 min-w-0 flex-1 flex-col bg-[#fffaf1] dark:bg-black ${
             activeFriendChat ? 'flex' : 'hidden md:flex'
           }`}
         >
           {activeFriendChat ? (
             <>
-              <div className="flex items-center justify-between gap-3 border-b border-zinc-200/80 bg-white/95 px-4 py-3.5 backdrop-blur-sm dark:border-zinc-800 dark:bg-[#111113]/95 sm:px-6">
+              <div className="flex items-center justify-between gap-3 border-b border-zinc-200/80 bg-white/95 px-4 py-3.5 backdrop-blur-sm dark:border-zinc-800 dark:bg-black/95 sm:px-6">
                 <div className="flex min-w-0 items-center gap-3">
                   <button
                     type="button"
@@ -165,10 +165,10 @@ export const FriendsHub: React.FC<FriendsHubProps> = ({
                   >
                     <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                   </button>
-                  <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-200/90 font-display text-sm font-bold text-zinc-800 dark:bg-zinc-800 dark:text-zinc-100">
+                  <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-200/90 font-display text-sm font-bold text-zinc-800 dark:bg-black dark:text-zinc-100">
                     {activeFriendChat.friend.username.slice(0, 1).toUpperCase()}
                     <span
-                      className={`absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-[#201912] ${
+                      className={`absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-black ${
                         activeFriendChat.friend.online
                           ? 'bg-emerald-500'
                           : 'bg-zinc-400 dark:bg-zinc-600'
@@ -198,8 +198,8 @@ export const FriendsHub: React.FC<FriendsHubProps> = ({
                     aria-pressed={activeFriendChat.incognito}
                     className={`inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 cursor-pointer sm:px-3 ${
                       activeFriendChat.incognito
-                        ? 'border-purple-300 bg-purple-50 text-purple-800 hover:bg-purple-100 dark:border-purple-900/70 dark:bg-purple-950/40 dark:text-purple-300 dark:hover:bg-purple-950/60'
-                        : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                        ? 'border-orange-300 bg-orange-50 text-orange-800 hover:bg-orange-100 dark:border-orange-900/70 dark:bg-orange-950/40 dark:text-orange-300 dark:hover:bg-orange-950/60'
+                        : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-black dark:text-zinc-300 dark:hover:border-orange-500/60'
                     }`}
                   >
                     {activeFriendChat.incognito ? (
@@ -215,7 +215,7 @@ export const FriendsHub: React.FC<FriendsHubProps> = ({
                     type="button"
                     onClick={() => void handleRemoveFriend()}
                     disabled={removingBusy}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-red-900/60 dark:hover:bg-red-950/30 dark:hover:text-red-300 transition-colors cursor-pointer sm:px-3"
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:opacity-50 dark:border-zinc-800 dark:bg-black dark:text-zinc-300 dark:hover:border-red-900/60 dark:hover:bg-red-950/30 dark:hover:text-red-300 transition-colors cursor-pointer sm:px-3"
                   >
                     <UserMinus className="h-3.5 w-3.5" aria-hidden="true" />
                     <span className="hidden sm:inline">Remove friend</span>
@@ -226,9 +226,9 @@ export const FriendsHub: React.FC<FriendsHubProps> = ({
               {activeFriendChat.incognito && (
                 <div
                   role="status"
-                  className="flex flex-wrap items-center justify-between gap-2 border-b border-purple-200 bg-purple-50 px-3 py-2.5 dark:border-purple-900/60 dark:bg-purple-950/30 sm:gap-3 sm:px-6 sm:py-3"
+                  className="flex flex-wrap items-center justify-between gap-2 border-b border-orange-200 bg-orange-50 px-3 py-2.5 dark:border-orange-900/60 dark:bg-orange-950/30 sm:gap-3 sm:px-6 sm:py-3"
                 >
-                  <p className="flex min-w-0 flex-1 items-start gap-2 text-xs leading-relaxed text-purple-900 dark:text-purple-200">
+                  <p className="flex min-w-0 flex-1 items-start gap-2 text-xs leading-relaxed text-orange-900 dark:text-orange-200">
                     <EyeOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>
                       <strong>Incognito is on.</strong> New messages won’t be saved and
@@ -239,14 +239,14 @@ export const FriendsHub: React.FC<FriendsHubProps> = ({
                     type="button"
                     onClick={() => void handleFriendIncognitoToggle(false)}
                     disabled={incognitoBusy}
-                    className="min-h-10 shrink-0 rounded-lg border border-purple-300 bg-white px-3 text-xs font-semibold text-purple-800 transition hover:bg-purple-100 disabled:opacity-50 dark:border-purple-800 dark:bg-purple-950/50 dark:text-purple-200 dark:hover:bg-purple-900/60 cursor-pointer"
+                    className="min-h-10 shrink-0 rounded-lg border border-orange-300 bg-white px-3 text-xs font-semibold text-orange-800 transition hover:bg-orange-100 disabled:opacity-50 dark:border-orange-800 dark:bg-orange-950/50 dark:text-orange-200 dark:hover:bg-orange-900/60 cursor-pointer"
                   >
                     End Incognito
                   </button>
                 </div>
               )}
 
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#fff4e5] px-3 py-4 sm:px-6 sm:py-5 dark:bg-[#1d1b19]">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#fff4e5] px-3 py-4 sm:px-6 sm:py-5 dark:bg-black">
                 <MessageStream
                   messages={activeFriendChat.messages}
                   partnerName={activeFriendChat.friend.username}
@@ -261,7 +261,7 @@ export const FriendsHub: React.FC<FriendsHubProps> = ({
                 <div className="mx-auto w-full max-w-3xl px-4 pb-2 sm:px-6">
                   <div
                     role="alert"
-                    className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-800 dark:border-amber-800/80 dark:bg-amber-950/40 dark:text-amber-300"
+                    className="rounded-xl border border-orange-300 bg-orange-50 px-3.5 py-2 text-xs font-medium text-orange-800 dark:border-orange-800/80 dark:bg-orange-950/40 dark:text-orange-200"
                   >
                     {composerError || rateLimitNotice || errorNotice}
                   </div>
@@ -280,7 +280,7 @@ export const FriendsHub: React.FC<FriendsHubProps> = ({
             </>
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-              <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-zinc-200 bg-white text-zinc-700 shadow-xs dark:border-zinc-800 dark:bg-[#141416] dark:text-zinc-200">
+              <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-zinc-200 bg-white text-zinc-700 shadow-xs dark:border-zinc-800 dark:bg-black dark:text-zinc-200">
                 <MessageSquare className="h-6 w-6" aria-hidden="true" />
               </span>
               <h2 className="mt-4 font-display text-lg font-semibold text-zinc-900 dark:text-zinc-100">

@@ -1,5 +1,5 @@
 {
-  "name": "eleven:11",
+  "name": "eleven:11 — Anonymous Chat",
   "short_name": "eleven:11",
   "icons": [
     {
@@ -15,7 +15,9 @@
       "purpose": "maskable"
     }
   ],
-  "theme_color": "#fffaf1",
-  "background_color": "#fffaf1",
-  "display": "standalone"
+  "theme_color": "#000000",
+  "background_color": "#000000",
+  "display": "standalone",
+  "start_url": "/",
+  "scope": "/"
 }

@@ -146,6 +146,7 @@ export default function App() {
       autostartTriggeredRef.current = true;
       const autoProfile: Omit<UserSessionProfile, 'sessionId'> = {
         username: generateRandomAlias(),
+        age: null,
         gender: 'unspecified',
         interests: [],
       };
@@ -179,6 +180,19 @@ export default function App() {
     chat.cancelSearching();
   };
 
+  const handleUpdateProfile = async (
+    input: Omit<UserSessionProfile, 'sessionId'>
+  ) => {
+    if (chat.profile && !restoredFromRefresh) {
+      const result = await chat.updateProfile(input);
+      if (!result.ok) return result;
+    }
+
+    saveWorkspaceSession(input, true);
+    setSavedDraftProfile(input);
+    return { ok: true };
+  };
+
   const handleLogout = () => {
     if (chat.phase === 'matched') {
       chat.endChat();
@@ -199,8 +213,9 @@ export default function App() {
   };
 
   const workspaceProfile =
-    chat.profile ??
-    (savedDraftProfile ? { sessionId: chat.sessionId, ...savedDraftProfile } : null);
+    savedDraftProfile
+      ? { sessionId: chat.sessionId, ...savedDraftProfile }
+      : chat.profile;
 
   const handleSearchAgain = async () => {
     if (restoredFromRefresh && savedDraftProfile) {
@@ -243,6 +258,7 @@ export default function App() {
         incognito={chat.incognito}
         incognitoChangedByPartner={chat.incognitoChangedByPartner}
         friendsState={chat.friendsState}
+        friendsStateLoaded={chat.friendsStateLoaded}
         partnerFriendStatus={chat.partnerFriendStatus}
         partnerFriendRequestId={chat.partnerFriendRequestId}
         activeSection={activeSection}
@@ -273,6 +289,7 @@ export default function App() {
         onEndChat={chat.endChat}
         onCancelSearch={handleCancelSearch}
         onLogout={handleLogout}
+        onUpdateProfile={handleUpdateProfile}
         onReportBlock={chat.submitReportAndBlock}
       />
     );

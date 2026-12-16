@@ -38,6 +38,7 @@ interface ActiveRoomState {
     friendId: string;
     socketId: string;
     username: string;
+    age: number | null;
     gender: SocketSessionInfo['gender'];
     interests: string[];
   };
@@ -46,6 +47,7 @@ interface ActiveRoomState {
     friendId: string;
     socketId: string;
     username: string;
+    age: number | null;
     gender: SocketSessionInfo['gender'];
     interests: string[];
   };
@@ -75,6 +77,7 @@ interface SocketSessionInfo {
   sessionId: string;
   friendId: string;
   username: string;
+  age: number | null;
   gender: 'unspecified' | 'male' | 'female' | 'non-binary';
   interests: string[];
 }
@@ -599,6 +602,7 @@ async function bootstrap() {
         friendId: seeker.friendId || seeker.sessionId,
         socketId: seeker.socketId,
         username: seeker.username,
+        age: seeker.age ?? null,
         gender: seeker.gender,
         interests: seeker.interests,
       },
@@ -607,6 +611,7 @@ async function bootstrap() {
         friendId: partner.friendId || partner.sessionId,
         socketId: partner.socketId,
         username: partner.username,
+        age: partner.age ?? null,
         gender: partner.gender,
         interests: partner.interests,
       },
@@ -636,12 +641,14 @@ async function bootstrap() {
           {
             sessionId: seeker.sessionId,
             username: seeker.username,
+            age: seeker.age ?? null,
             gender: seeker.gender,
             interests: seeker.interests,
           },
           {
             sessionId: partner.sessionId,
             username: partner.username,
+            age: partner.age ?? null,
             gender: partner.gender,
             interests: partner.interests,
           },
@@ -660,6 +667,7 @@ async function bootstrap() {
       partner: {
         sessionId: partner.sessionId,
         username: partner.username,
+        age: partner.age ?? null,
         gender: partner.gender,
         interests: partner.interests,
         online: true,
@@ -673,6 +681,7 @@ async function bootstrap() {
       partner: {
         sessionId: seeker.sessionId,
         username: seeker.username,
+        age: seeker.age ?? null,
         gender: seeker.gender,
         interests: seeker.interests,
         online: true,
@@ -726,6 +735,7 @@ async function bootstrap() {
           {
             $set: {
               username: sessionInfo.username,
+              age: sessionInfo.age,
               gender: sessionInfo.gender,
               interests: sessionInfo.interests,
               online: true,
@@ -754,6 +764,55 @@ async function bootstrap() {
         ack?.({ ok: false, error: 'Failed to register anonymous session.' });
       }
     });
+
+    socket.on(
+      'session:update_profile',
+      async (payload: unknown, ack?: (res: unknown) => void) => {
+        try {
+          const current = socketSessions.get(socket.id);
+          if (!current) {
+            ack?.({ ok: false, error: 'Active session required.' });
+            return;
+          }
+
+          const validated = validateProfileInput(payload);
+          if (!validated.ok) {
+            ack?.({ ok: false, error: validated.error });
+            return;
+          }
+
+          const updatedProfile = validated.data;
+          await SessionModel.updateOne(
+            { sessionId: current.sessionId },
+            { $set: { ...updatedProfile, lastActiveAt: new Date() } }
+          );
+
+          const updatedSession = { ...current, ...updatedProfile };
+          socketSessions.set(socket.id, updatedSession);
+          friendUsernames.set(updatedSession.friendId, updatedSession.username);
+
+          const queuedSeeker = waitingQueue.find(
+            (seeker) => seeker.sessionId === updatedSession.sessionId
+          );
+          if (queuedSeeker) Object.assign(queuedSeeker, updatedProfile);
+
+          const roomId = socketToRoom.get(socket.id);
+          const room = roomId ? activeRooms.get(roomId) : null;
+          const participant =
+            room?.userA.socketId === socket.id
+              ? room.userA
+              : room?.userB.socketId === socket.id
+                ? room.userB
+                : null;
+          if (participant) Object.assign(participant, updatedProfile);
+
+          ack?.({ ok: true });
+        } catch (err) {
+          console.error('[socket] session:update_profile error:', err);
+          ack?.({ ok: false, error: 'Could not save your profile.' });
+        }
+      }
+    );
 
     socket.on('session:resume', async (payload: unknown, ack?: (res: unknown) => void) => {
       try {
@@ -790,6 +849,7 @@ async function bootstrap() {
           sessionId,
           friendId: participant.friendId,
           username: participant.username,
+          age: participant.age ?? null,
           gender: participant.gender,
           interests: participant.interests,
         });
@@ -818,6 +878,7 @@ async function bootstrap() {
           partner: {
             sessionId: partner.sessionId,
             username: partner.username,
+            age: partner.age ?? null,
             gender: partner.gender,
             interests: partner.interests,
             online: partnerOnline,
@@ -830,6 +891,7 @@ async function bootstrap() {
           matchedAt: room.createdAt,
           profile: {
             username: participant.username,
+            age: participant.age ?? null,
             gender: participant.gender,
             interests: participant.interests,
           },
@@ -1382,6 +1444,7 @@ async function bootstrap() {
           {
             $set: {
               username: sessionInfo.username,
+              age: sessionInfo.age,
               gender: sessionInfo.gender,
               interests: sessionInfo.interests,
               status: 'searching',
@@ -1399,6 +1462,7 @@ async function bootstrap() {
           friendId,
           socketId: socket.id,
           username: sessionInfo.username,
+          age: sessionInfo.age,
           gender: sessionInfo.gender,
           interests: sessionInfo.interests,
           queuedAt: Date.now(),
@@ -1678,6 +1742,7 @@ async function bootstrap() {
           friendId: info.friendId,
           socketId: socket.id,
           username: info.username,
+          age: info.age,
           gender: info.gender,
           interests: info.interests,
           queuedAt: Date.now(),

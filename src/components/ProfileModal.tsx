@@ -12,7 +12,9 @@ interface ProfileModalProps {
   isOpen: boolean;
   initialProfile: Omit<UserSessionProfile, 'sessionId'>;
   onClose: () => void;
-  onSave: (profile: Omit<UserSessionProfile, 'sessionId'>) => void;
+  onSave: (
+    profile: Omit<UserSessionProfile, 'sessionId'>
+  ) => Promise<{ ok: boolean; error?: string }>;
 }
 
 const GENDER_OPTIONS: Array<{ value: GenderOption; label: string }> = [
@@ -29,14 +31,17 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   onSave,
 }) => {
   const [username, setUsername] = useState(initialProfile.username);
+  const [age, setAge] = useState(initialProfile.age?.toString() || '');
   const [gender, setGender] = useState<GenderOption>(initialProfile.gender);
   const [interests, setInterests] = useState<string[]>(initialProfile.interests);
   const [interestInput, setInterestInput] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
     setUsername(initialProfile.username);
+    setAge(initialProfile.age?.toString() || '');
     setGender(initialProfile.gender);
     setInterests(initialProfile.interests);
     setInterestInput('');
@@ -61,14 +66,26 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     setInterestInput('');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const check = validateProfileInput({ username, gender, interests });
+    const check = validateProfileInput({
+      username,
+      age: age.trim() ? Number(age) : null,
+      gender,
+      interests,
+    });
     if (!check.ok) {
       setError(check.error);
       return;
     }
-    onSave(check.data);
+
+    setSaving(true);
+    const result = await onSave(check.data);
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.error || 'Could not save your profile.');
+      return;
+    }
     onClose();
   };
 
@@ -81,7 +98,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xl dark:border-zinc-800 dark:bg-[#141416] sm:p-6"
+        className="max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xl dark:border-zinc-800 dark:bg-black sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-4 border-b border-zinc-200/80 pb-4 dark:border-zinc-800">
@@ -94,10 +111,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 id="profile-modal-title"
                 className="font-display text-base font-semibold text-zinc-900 dark:text-zinc-50"
               >
-                Session Identity
+                Edit your profile
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Applies to your next random match
+                Changes apply to your next match. Age is optional and shown when set.
               </p>
             </div>
           </div>
@@ -141,7 +158,31 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 setUsername(e.target.value);
                 if (error) setError(null);
               }}
-              className="mt-1.5 w-full min-h-[42px] rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-sm text-zinc-900 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-100 dark:focus:border-zinc-600"
+              className="mt-1.5 w-full min-h-[42px] rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-sm text-zinc-900 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-black dark:text-zinc-100 dark:focus:border-zinc-600"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="modal-age-input"
+              className="text-xs font-medium text-zinc-700 dark:text-zinc-300"
+            >
+              Age (optional)
+            </label>
+            <input
+              id="modal-age-input"
+              type="number"
+              min={13}
+              max={120}
+              step={1}
+              inputMode="numeric"
+              value={age}
+              onChange={(e) => {
+                setAge(e.target.value);
+                if (error) setError(null);
+              }}
+              placeholder="13–120"
+              className="mt-1.5 w-full min-h-[42px] rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-sm text-zinc-900 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-black dark:text-zinc-100 dark:focus:border-zinc-600"
             />
           </div>
 
@@ -160,7 +201,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     className={`min-h-[36px] rounded-xl border px-2 py-1 text-xs font-medium transition-colors cursor-pointer ${
                       active
                         ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
-                        : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-300 dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-300'
+                        : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-300 dark:border-zinc-800 dark:bg-black dark:text-zinc-300'
                     }`}
                   >
                     {opt.label}
@@ -193,13 +234,13 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   }
                 }}
                 placeholder="Add topic..."
-                className="flex-1 min-h-[40px] rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-sm text-zinc-900 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-[#18181B] dark:text-zinc-100"
+                className="flex-1 min-h-[40px] rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-sm text-zinc-900 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-black dark:text-zinc-100"
               />
               <button
                 type="button"
                 onClick={() => handleAddInterest(interestInput)}
                 disabled={!interestInput.trim() || interests.length >= 8}
-                className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-zinc-200 bg-zinc-100 px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-200 disabled:opacity-40 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 cursor-pointer"
+                className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-zinc-200 bg-zinc-100 px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-200 disabled:opacity-40 dark:border-zinc-800 dark:bg-black dark:text-zinc-200 cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 Add
@@ -214,7 +255,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     onClick={() =>
                       setInterests((prev) => prev.filter((item) => item !== tag))
                     }
-                    className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-zinc-700 dark:bg-black dark:text-zinc-100 cursor-pointer"
                   >
                     <span>{tag}</span>
                     <X className="h-3 w-3" aria-hidden="true" />
@@ -234,15 +275,17 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             <button
               type="button"
               onClick={onClose}
+              disabled={saving}
               className="min-h-[40px] rounded-xl border border-zinc-200 px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-800 cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="min-h-[40px] rounded-xl bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white cursor-pointer"
+              disabled={saving}
+              className="min-h-[40px] rounded-xl bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white cursor-pointer"
             >
-              Save Changes
+              {saving ? 'Saving...' : 'Save Changes'}
             </button>
           </div>
         </form>

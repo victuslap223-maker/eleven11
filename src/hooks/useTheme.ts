@@ -5,7 +5,7 @@ export type ThemeMode = 'light' | 'dark';
 const THEME_STORAGE_KEY = 'drift99_theme';
 
 function getInitialTheme(): ThemeMode {
-  if (typeof window === 'undefined') return 'light';
+  if (typeof window === 'undefined') return 'dark';
   try {
     const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
     if (stored === 'dark' || stored === 'light') {
@@ -17,7 +17,7 @@ function getInitialTheme(): ThemeMode {
   } catch {
     // Ignore storage access errors
   }
-  return 'light';
+  return 'dark';
 }
 
 export function useTheme() {
