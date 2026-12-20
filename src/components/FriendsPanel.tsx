@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { Check, MessageSquare, UserPlus, X } from 'lucide-react';
+import { formatLastSeen } from '../shared/chatLogic';
 import type { FriendsState } from '../types/chat';
 
 interface FriendsPanelProps {
   friendsState: FriendsState;
   activeFriendId?: string | null;
   unreadFriendCounts?: Record<string, number>;
+  maxVisibleFriends?: number;
   onSelectFriend?: (friendId: string) => void;
+  onShowAllFriends?: () => void;
   onRespondToFriendRequest: (
     requestId: string,
     accept: boolean
@@ -17,11 +20,17 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
   friendsState,
   activeFriendId,
   unreadFriendCounts = {},
+  maxVisibleFriends,
   onSelectFriend,
+  onShowAllFriends,
   onRespondToFriendRequest,
 }) => {
   const [busyRequestId, setBusyRequestId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const visibleFriends = maxVisibleFriends
+    ? friendsState.friends.slice(0, maxVisibleFriends)
+    : friendsState.friends;
+  const hiddenFriendsCount = friendsState.friends.length - visibleFriends.length;
 
   const respond = async (requestId: string, accept: boolean) => {
     if (busyRequestId) return;
@@ -95,7 +104,7 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
             </div>
           </div>
         ))}
-        {friendsState.friends.map((friend) => {
+        {visibleFriends.map((friend) => {
           const unread = unreadFriendCounts[friend.friendId] || 0;
           const isSelected = activeFriendId === friend.friendId;
           const initial = friend.username.slice(0, 1).toUpperCase();
@@ -125,7 +134,9 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                     {friend.username}
                   </div>
                   <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                    {friend.online ? 'Online · Click to chat' : 'Offline · Click to message'}
+                    {friend.online
+                      ? 'Online · Click to chat'
+                      : `${friend.lastSeenAt ? formatLastSeen(friend.lastSeenAt) : 'Offline'} · Click to message`}
                   </div>
                 </div>
               </div>
@@ -144,6 +155,17 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
             </button>
           );
         })}
+        {hiddenFriendsCount > 0 && (
+          <button
+            type="button"
+            onClick={onShowAllFriends}
+            className="w-full rounded-lg px-2 py-1.5 text-left text-xs font-medium text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/30"
+          >
+            {onShowAllFriends
+              ? `See all ${friendsState.friends.length} friends`
+              : `${hiddenFriendsCount} older friends hidden`}
+          </button>
+        )}
         {friendsState.outgoingRequests.map((request) => (
           <div
             key={request.requestId}

@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
   Eye,
   EyeOff,
   LogOut,
@@ -8,7 +10,7 @@ import {
   Moon,
   RefreshCw,
   ShieldAlert,
-  Square,
+  SkipForward,
   Sun,
   UserCheck,
   UserCog,
@@ -24,6 +26,7 @@ import type {
   LiveStats,
   PartnerInfo,
   PartnerFriendStatus,
+  BlockedUser,
   ReportPayload,
   UserSessionProfile,
 } from '../types/chat';
@@ -64,6 +67,7 @@ interface ChatWorkspaceProps {
   rateLimitNotice: string | null;
   errorNotice: string | null;
   blockedCount: number;
+  blockedUsers: BlockedUser[];
   onSelectSection: (section: AppSection) => void;
   onOpenFriendChat: (friendId: string) => Promise<{ ok: boolean; error?: string }>;
   onCloseFriendChat: () => void;
@@ -90,13 +94,13 @@ interface ChatWorkspaceProps {
   onViewImage: (messageId: string) => Promise<{ ok: boolean; error?: string }>;
   onTyping: (isTyping: boolean) => void;
   onNextStranger: () => void;
-  onEndChat: () => void;
   onCancelSearch: () => void;
   onLogout: () => void;
   onUpdateProfile: (
     profile: Omit<UserSessionProfile, 'sessionId'>
   ) => Promise<{ ok: boolean; error?: string }>;
   onReportBlock: (payload: ReportPayload) => Promise<{ ok: boolean; error?: string }>;
+  onUnblockUser: (sessionId: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
 export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
@@ -126,6 +130,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
   rateLimitNotice,
   errorNotice,
   blockedCount,
+  blockedUsers,
   onSelectSection,
   onOpenFriendChat,
   onCloseFriendChat,
@@ -143,11 +148,11 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
   onViewImage,
   onTyping,
   onNextStranger,
-  onEndChat,
   onCancelSearch,
   onLogout,
   onUpdateProfile,
   onReportBlock,
+  onUnblockUser,
 }) => {
   const [composerError, setComposerError] = useState<string | null>(null);
   const [waitSeconds, setWaitSeconds] = useState(0);
@@ -155,21 +160,54 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [incognitoBusy, setIncognitoBusy] = useState(false);
+  const [incognitoNoticeDismissed, setIncognitoNoticeDismissed] = useState(false);
+  const [mobileChatHeaderCollapsed, setMobileChatHeaderCollapsed] = useState(false);
+  const [starterPromptsDismissed, setStarterPromptsDismissed] = useState(false);
+  const [confirmSkipOpen, setConfirmSkipOpen] = useState(false);
   const [friendActionBusy, setFriendActionBusy] = useState(false);
   const [viewingImage, setViewingImage] = useState<string | null>(null);
-  const [confirmEndChatOpen, setConfirmEndChatOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
-  const endChatDialogRef = useRef<HTMLDialogElement | null>(null);
   const logoutDialogRef = useRef<HTMLDialogElement | null>(null);
+  const skipDialogRef = useRef<HTMLDialogElement | null>(null);
   const [friendNotification, setFriendNotification] = useState<{
     kind: 'request' | 'accepted';
     username: string;
   } | null>(null);
+  const [friendNotificationClosing, setFriendNotificationClosing] = useState(false);
   const hasSeenFriendsStateRef = useRef(false);
   const previousFriendsStateRef = useRef(friendsState);
 
+  useEffect(() => {
+    setMobileChatHeaderCollapsed(false);
+    setStarterPromptsDismissed(false);
+  }, [roomId]);
+
+  useEffect(() => {
+    if (incognito) setIncognitoNoticeDismissed(false);
+  }, [incognito, roomId]);
+
+  useEffect(() => {
+    if (messages.some((message) => message.isSelf && message.kind !== 'system')) {
+      setStarterPromptsDismissed(true);
+    }
+  }, [messages]);
+
   const unreadTotal = Object.values(unreadFriendCounts).reduce((a, b) => a + b, 0);
   const friendsBadgeCount = friendsState.incomingRequests.length + unreadTotal;
+
+  useEffect(() => {
+    if (!friendNotification) return;
+    setFriendNotificationClosing(false);
+    const closeTimer = window.setTimeout(
+      () => setFriendNotificationClosing(true),
+      4_700
+    );
+    const removeTimer = window.setTimeout(() => setFriendNotification(null), 5_000);
+    return () => {
+      window.clearTimeout(closeTimer);
+      window.clearTimeout(removeTimer);
+    };
+  }, [friendNotification]);
 
   useEffect(() => {
     if (!friendsStateLoaded) return;
@@ -206,14 +244,14 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
   }, [friendsState, friendsStateLoaded]);
 
   useEffect(() => {
-    if (!confirmEndChatOpen) return;
-    const dialog = endChatDialogRef.current;
+    if (!confirmSkipOpen) return;
+    const dialog = skipDialogRef.current;
     if (!dialog) return;
     dialog.showModal();
     return () => {
       if (dialog.open) dialog.close();
     };
-  }, [confirmEndChatOpen]);
+  }, [confirmSkipOpen]);
 
   useEffect(() => {
     if (!logoutConfirmOpen) return;
@@ -376,6 +414,11 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
 
         <FriendsPanel
           friendsState={friendsState}
+          maxVisibleFriends={3}
+          onShowAllFriends={() => {
+            setMobileDrawerOpen(false);
+            onSelectSection('friends');
+          }}
           activeFriendId={
             activeSection === 'friends' ? activeFriendChat?.friend.friendId || null : null
           }
@@ -394,12 +437,6 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
               <dt className="text-zinc-600 dark:text-zinc-400">Users online</dt>
               <dd className="font-mono font-medium tabular-nums text-zinc-900 dark:text-zinc-100">
                 {stats.onlineCount}
-              </dd>
-            </div>
-            <div className="flex items-center justify-between">
-              <dt className="text-zinc-600 dark:text-zinc-400">In queue</dt>
-              <dd className="font-mono font-medium tabular-nums text-zinc-900 dark:text-zinc-100">
-                {stats.searchingCount}
               </dd>
             </div>
             <div className="flex items-center justify-between">
@@ -446,7 +483,11 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
         <div
           role="status"
           aria-live="polite"
-          className="fixed left-1/2 top-20 top-[calc(5rem+env(safe-area-inset-top,0px))] z-50 w-[calc(100%-1rem)] max-w-xl -translate-x-1/2 animate-elevn-fade-up sm:w-[calc(100%-2rem)]"
+          className={`fixed left-1/2 top-20 top-[calc(5rem+env(safe-area-inset-top,0px))] z-50 w-[calc(100%-1rem)] max-w-xl -translate-x-1/2 transition-all duration-300 ease-out sm:w-[calc(100%-2rem)] ${
+            friendNotificationClosing
+              ? 'pointer-events-none -translate-y-2 opacity-0'
+              : 'translate-y-0 opacity-100'
+          }`}
         >
           <div           className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-white p-3.5 shadow-xl shadow-zinc-950/10 dark:border-emerald-900/70 dark:bg-black dark:shadow-black/40">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
@@ -503,7 +544,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
 
           <div className="inline-flex shrink-0 items-center gap-2 font-display text-base font-bold tracking-tight text-zinc-900 dark:text-zinc-50 whitespace-nowrap">
             <ElevnMark size="sm" />
-            <span className="hidden sm:inline">eleven:11</span>
+            <span className="hidden sm:inline">11:11</span>
           </div>
         </div>
 
@@ -659,35 +700,13 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
           </main>
         ) : (
           <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-[#fffaf1] dark:bg-black">
-            {incognito && (
-              <div
-                role="status"
-                aria-live="polite"
-                className="incognito-banner mx-4 mt-3 flex items-center gap-3 rounded-xl border border-orange-500/30 bg-orange-950/35 px-4 py-2.5 text-orange-100 shadow-xs sm:mx-6"
-              >
-                <span className="incognito-icon-pulse flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-500/20 text-orange-300">
-                  <EyeOff className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-xs font-semibold">
-                    {incognitoChangedByPartner
-                      ? 'Your chat partner enabled Incognito.'
-                      : 'Incognito mode is on.'}
-                  </span>
-                  <span className="block text-[11px] text-orange-200/80">
-                    This conversation is not being saved.
-                  </span>
-                </span>
-                <span
-                  className="incognito-status-dot h-2 w-2 shrink-0 rounded-full bg-orange-400"
-                  aria-hidden="true"
-                />
-              </div>
-            )}
-
             {/* Partner & Action Toolbar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200/80 bg-white/90 px-4 py-3 backdrop-blur-sm dark:border-zinc-800 dark:bg-black/90 sm:px-6">
-              <div className="min-w-0">
+            <div
+              className={`flex flex-col items-stretch gap-2 border-b border-zinc-200/80 bg-white/90 px-3 py-2 backdrop-blur-sm dark:border-zinc-800 dark:bg-black/90 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6 sm:py-3 ${
+                mobileChatHeaderCollapsed ? 'hidden lg:flex' : 'flex'
+              }`}
+            >
+              <div className="w-full min-w-0 sm:w-auto">
                 {partner ? (
                   <div className="flex items-center gap-2.5">
                     <span className="truncate font-display text-base font-semibold text-zinc-900 dark:text-zinc-50">
@@ -725,7 +744,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
                 </div>
               </div>
 
-              <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+              <div className="flex w-full min-w-0 flex-nowrap items-center justify-between gap-1 sm:w-auto sm:shrink-0 sm:justify-end sm:gap-2">
                 {phase === 'matched' && (
                   <>
                     <button
@@ -733,7 +752,9 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
                       onClick={() => void handleIncognitoToggle()}
                       disabled={incognitoBusy}
                       aria-pressed={incognito}
-                      className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 ${
+                      aria-label={incognito ? 'End Incognito' : 'Turn on Incognito'}
+                      title={incognito ? 'End Incognito' : 'Turn on Incognito'}
+                      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1 rounded-xl border px-0 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50 sm:h-auto sm:w-auto sm:gap-1.5 sm:px-3 ${
                         incognito
                           ? 'border-orange-500/40 bg-orange-950/40 text-orange-200'
                           : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-black dark:text-zinc-200 dark:hover:bg-zinc-900'
@@ -744,7 +765,9 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
                       ) : (
                         <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                       )}
-                      <span>{incognito ? 'End Incognito' : 'Incognito'}</span>
+                      <span className="hidden sm:inline">
+                        {incognito ? 'End Incognito' : 'Incognito'}
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -763,7 +786,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
                               ? 'Accept friend request'
                               : 'Add current stranger as a friend'
                       }
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 transition-colors hover:bg-emerald-100 whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-default disabled:opacity-65 dark:border-emerald-900/70 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/60"
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-0 py-1.5 text-xs font-medium text-emerald-800 transition-colors hover:bg-emerald-100 whitespace-nowrap cursor-pointer disabled:cursor-default disabled:opacity-65 dark:border-emerald-900/70 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/60 sm:h-auto sm:w-auto sm:gap-1.5 sm:px-3"
                     >
                       {partnerFriendStatus === 'accepted' ? (
                         <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -772,7 +795,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
                       ) : (
                         <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
                       )}
-                      <span>
+                      <span className="hidden sm:inline">
                         {partnerFriendStatus === 'accepted'
                           ? 'Friends'
                           : partnerFriendStatus === 'outgoing'
@@ -786,7 +809,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
                       type="button"
                       onClick={() => setReportModalOpen(true)}
                       aria-label="Report or block stranger"
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-black dark:text-zinc-200 dark:hover:bg-zinc-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-0 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-black dark:text-zinc-200 dark:hover:bg-zinc-900 transition-colors whitespace-nowrap cursor-pointer sm:h-auto sm:w-auto sm:px-3"
                     >
                       <ShieldAlert
                         className="h-3.5 w-3.5 text-red-600 dark:text-red-400"
@@ -794,26 +817,63 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
                       />
                       <span className="hidden sm:inline">Report</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmEndChatOpen(true)}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-black dark:text-zinc-200 dark:hover:bg-zinc-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      <Square className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>End</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={onNextStranger}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Next</span>
-                    </button>
                   </>
                 )}
+                <button
+                  type="button"
+                  onClick={() => setMobileChatHeaderCollapsed(true)}
+                  aria-label="Hide chat controls"
+                  title="Hide chat controls"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-black dark:text-zinc-300 dark:hover:bg-zinc-900 lg:hidden"
+                >
+                  <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                </button>
               </div>
             </div>
+            {mobileChatHeaderCollapsed && (
+              <div className="flex min-h-10 items-center justify-between gap-2 border-b border-zinc-200/80 bg-white/90 px-3 dark:border-zinc-800 dark:bg-black/90 lg:hidden">
+                <span className="truncate text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  {partner?.username || (phase === 'searching' ? 'Searching...' : '11:11 Chat')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMobileChatHeaderCollapsed(false)}
+                  aria-label="Show chat controls"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                >
+                  <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+            {incognito && !incognitoNoticeDismissed && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="mx-3 mt-2 flex min-w-0 items-center gap-2 rounded-xl border border-orange-500/30 bg-orange-950/35 px-3 py-2 text-orange-100 shadow-xs sm:mx-6 sm:gap-3 sm:px-4"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-500/20 text-orange-300">
+                  <EyeOff className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs font-semibold">
+                    {incognitoChangedByPartner
+                      ? 'Your chat partner enabled Incognito.'
+                      : 'Incognito mode is on.'}
+                  </span>
+                  <span className="block text-[11px] text-orange-200/80">
+                    This conversation is not being saved.
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIncognitoNoticeDismissed(true)}
+                  aria-label="Dismiss Incognito notice"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-orange-200 hover:bg-orange-500/20 hover:text-white"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            )}
 
             {/* Messages / Queue Viewport */}
             <div
@@ -905,6 +965,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
               <MessageComposer
                 placeholder={`Message ${partner?.username || 'stranger'}...`}
                 suggestions={
+                  !starterPromptsDismissed &&
                   messages.every((message) => message.kind === 'system')
                     ? ['Hi, how are you?', 'Where are you from?']
                     : undefined
@@ -918,6 +979,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
                 autoFocusKey={roomId}
                 onSendMessage={onSendMessage}
                 onSendMedia={onSendMedia}
+                onSkip={() => setConfirmSkipOpen(true)}
                 onTyping={onTyping}
                 onError={setComposerError}
               />
@@ -929,7 +991,9 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
       <ProfileModal
         isOpen={profileModalOpen}
         initialProfile={profile}
+        blockedUsers={blockedUsers}
         onClose={() => setProfileModalOpen(false)}
+        onUnblock={onUnblockUser}
         onSave={onUpdateProfile}
       />
       <ReportModal
@@ -985,25 +1049,24 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
           </div>
         </dialog>
       )}
-      {confirmEndChatOpen && (
+      {confirmSkipOpen && (
         <dialog
-          ref={endChatDialogRef}
-          aria-labelledby="end-chat-title"
-          onCancel={() => setConfirmEndChatOpen(false)}
+          ref={skipDialogRef}
+          aria-labelledby="skip-chat-title"
+          onCancel={() => setConfirmSkipOpen(false)}
           className="fixed inset-0 z-[60] m-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-md overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-zinc-950/60 dark:border-zinc-800 dark:bg-black dark:text-zinc-100"
         >
           <div className="p-5 sm:p-6">
-            <h2 id="end-chat-title" className="font-display text-lg font-bold">
-              End this conversation?
+            <h2 id="skip-chat-title" className="font-display text-lg font-bold">
+              Skip this chat?
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-              You’ll leave this chat and return to the search screen. You can start a new
-              conversation afterward.
+              This conversation will end and you’ll search for another person.
             </p>
             <div className="mt-6 flex justify-end gap-2.5">
               <button
                 type="button"
-                onClick={() => setConfirmEndChatOpen(false)}
+                onClick={() => setConfirmSkipOpen(false)}
                 className="min-h-10 rounded-xl border border-zinc-200 px-4 text-sm font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800 cursor-pointer"
               >
                 Keep chatting
@@ -1011,12 +1074,13 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  setConfirmEndChatOpen(false);
-                  onEndChat();
+                  setConfirmSkipOpen(false);
+                  onNextStranger();
                 }}
-                className="min-h-10 rounded-xl bg-red-600 px-4 text-sm font-semibold text-white transition hover:bg-red-700 cursor-pointer"
+                className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white transition hover:bg-orange-700 cursor-pointer"
               >
-                End chat
+                <SkipForward className="h-4 w-4" aria-hidden="true" />
+                Skip
               </button>
             </div>
           </div>

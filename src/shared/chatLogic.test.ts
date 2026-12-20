@@ -9,12 +9,20 @@ import {
   findBestMatch,
   SessionSpamGuard,
   calculateMessageExpiry,
+  formatLastSeen,
   getFriendPairKey,
   getFriendRoomId,
   resolveTabFriendId,
   type QueuedSeeker,
   type StorageLike,
 } from './chatLogic';
+
+test('formatLastSeen reports recent and older activity clearly', () => {
+  const now = new Date('2026-12-20T12:00:00.000Z').getTime();
+  assert.equal(formatLastSeen(now - 5 * 60_000, now), 'Last seen 5m ago');
+  assert.equal(formatLastSeen(now - 3 * 60 * 60_000, now), 'Last seen 3h ago');
+  assert.equal(formatLastSeen('invalid date', now), '');
+});
 
 test('validateProfileInput accepts valid profile and normalizes interests', () => {
   const result = validateProfileInput({
@@ -171,6 +179,43 @@ test('findBestMatch prioritizes shared interests and respects blocks without gen
   assert.ok(match);
   assert.equal(match.candidate.sessionId, 's3');
   assert.deepEqual(match.sharedInterests, ['music', 'cinema']);
+});
+
+test('findBestMatch skips accepted friends and selects another compatible seeker', () => {
+  const seeker: QueuedSeeker = {
+    sessionId: 'seeker-session',
+    friendId: 'friend-a',
+    socketId: 'seeker-socket',
+    username: 'Seeker',
+    gender: 'unspecified',
+    interests: ['music'],
+    queuedAt: 1_000,
+  };
+  const friend: QueuedSeeker = {
+    ...seeker,
+    sessionId: 'friend-session',
+    friendId: 'friend-b',
+    socketId: 'friend-socket',
+    username: 'Friend',
+  };
+  const stranger: QueuedSeeker = {
+    ...friend,
+    sessionId: 'stranger-session',
+    friendId: 'friend-c',
+    socketId: 'stranger-socket',
+    username: 'Stranger',
+  };
+  const acceptedFriendPairs = new Set(['friend-a::friend-b']);
+  const match = findBestMatch(
+    seeker,
+    [friend, stranger],
+    () => false,
+    2_000,
+    (firstFriendId, secondFriendId) =>
+      acceptedFriendPairs.has([firstFriendId, secondFriendId].sort().join('::'))
+  );
+
+  assert.equal(match?.candidate.sessionId, 'stranger-session');
 });
 
 test('SessionSpamGuard blocks cooldown, burst, duplicate spam, and excessive skips', () => {

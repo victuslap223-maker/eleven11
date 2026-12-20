@@ -683,39 +683,6 @@
   }
 }
 
-@keyframes incognitoReveal {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes incognitoPulse {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgba(255, 135, 56, 0.12);
-    transform: scale(1);
-  }
-  50% {
-    box-shadow: 0 0 0 7px rgba(255, 135, 56, 0.18);
-    transform: scale(1.04);
-  }
-}
-
-@keyframes incognitoDotPulse {
-  0%, 100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.45;
-    transform: scale(0.78);
-  }
-}
-
 @keyframes voiceWave {
   0%, 100% {
     transform: scaleY(0.18);
@@ -767,18 +734,6 @@
   animation: typingBounce 1.2s ease-in-out infinite;
 }
 
-.incognito-banner {
-  animation: incognitoReveal 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.incognito-icon-pulse {
-  animation: incognitoPulse 2.4s ease-in-out infinite;
-}
-
-.incognito-status-dot {
-  animation: incognitoDotPulse 1.8s ease-in-out infinite;
-}
-
 .voice-wave-bar {
   width: 3px;
   min-width: 2px;
@@ -803,9 +758,6 @@
   .animate-elevn-ambient-b,
   .animate-elevn-fade-up,
   .animate-typing-dot,
-  .incognito-banner,
-  .incognito-icon-pulse,
-  .incognito-status-dot,
   .voice-wave-bar,
   .voice-recording-indicator {
     animation: none !important;

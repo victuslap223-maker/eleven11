@@ -149,7 +149,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     const res = await onStartChat(check.data, destination);
     setSubmittingTarget(null);
     if (!res.ok) {
-      setFormError(res.error || 'Could not enter eleven:11 right now.');
+      setFormError(res.error || 'Could not enter 11:11 right now.');
     }
   };
 
@@ -180,7 +180,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <a href="#top" className="inline-flex shrink-0 items-center gap-2.5">
             <ElevnMark size="sm" />
             <span className="font-display text-lg font-bold tracking-tight text-zinc-950 dark:text-white">
-              eleven:11
+              11:11
             </span>
           </a>
 
@@ -649,7 +649,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <section>
                 <h3 className="font-semibold text-zinc-900 dark:text-zinc-100">Use the service responsibly</h3>
                 <p className="mt-1">
-                  Don’t use eleven:11 to scam, spam, threaten, or share unlawful or harmful
+                  Don’t use 11:11 to scam, spam, threaten, or share unlawful or harmful
                   content. You’re responsible for what you choose to send.
                 </p>
               </section>

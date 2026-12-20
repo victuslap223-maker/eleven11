@@ -17,10 +17,16 @@ export interface PartnerInfo {
   online: boolean;
 }
 
+export interface BlockedUser {
+  sessionId: string;
+  username: string;
+}
+
 export interface FriendContact {
   friendId: string;
   username: string;
   online?: boolean;
+  lastSeenAt?: string | null;
 }
 
 export interface FriendRequestSummary extends FriendContact {

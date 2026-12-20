@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { resolveTabFriendId } from '../shared/chatLogic';
 import type {
+  BlockedUser,
   ChatMessageItem,
   ChatPhase,
   FriendContact,
@@ -26,6 +27,7 @@ const EMPTY_FRIENDS_STATE: FriendsState = {
 
 interface ResumedRoomSnapshot {
   roomId: string;
+  blockedUsers: BlockedUser[];
   partner: PartnerInfo;
   sharedInterests: string[];
   incognito: boolean;
@@ -134,7 +136,7 @@ export function useSocketChat() {
   const [endedNotice, setEndedNotice] = useState<string | null>(null);
   const [rateLimitNotice, setRateLimitNotice] = useState<string | null>(null);
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
-  const [blockedCount, setBlockedCount] = useState<number>(0);
+  const [blockedUsers, setBlockedUsers] = useState<BlockedUser[]>([]);
   const [friendsState, setFriendsState] = useState<FriendsState>(EMPTY_FRIENDS_STATE);
   const [friendsStateLoaded, setFriendsStateLoaded] = useState(false);
   const [partnerFriendStatus, setPartnerFriendStatus] =
@@ -206,6 +208,7 @@ export function useSocketChat() {
     );
     setPartnerFriendStatus(room.partnerFriendStatus);
     setPartnerFriendRequestId(room.partnerFriendRequestId);
+    setBlockedUsers(room.blockedUsers);
   }, []);
 
   useEffect(() => {
@@ -736,8 +739,14 @@ export function useSocketChat() {
         socket.emit(
           'queue:join',
           { ...nextProfile, friendId: friendIdRef.current },
-          (ack: { ok?: boolean; session?: { friendId?: string }; error?: string }) => {
+          (ack: {
+            ok?: boolean;
+            session?: { friendId?: string };
+            blockedUsers?: BlockedUser[];
+            error?: string;
+          }) => {
             if (ack?.ok) {
+              setBlockedUsers(Array.isArray(ack.blockedUsers) ? ack.blockedUsers : []);
               if (ack.session?.friendId && ack.session.friendId !== friendIdRef.current) {
                 friendIdRef.current = ack.session.friendId;
                 try {
@@ -1085,7 +1094,13 @@ export function useSocketChat() {
           (ack: { ok?: boolean; blocked?: boolean; error?: string }) => {
             if (ack?.ok) {
               if (ack.blocked) {
-                setBlockedCount((c) => c + 1);
+                if (partner) {
+                  setBlockedUsers((users) =>
+                    users.some((user) => user.sessionId === partner.sessionId)
+                      ? users
+                      : [...users, { sessionId: partner.sessionId, username: partner.username }]
+                  );
+                }
               }
               activeRoomRef.current = false;
               setPhase('ended');
@@ -1103,6 +1118,37 @@ export function useSocketChat() {
         );
       });
     },
+    [partner]
+  );
+
+  const unblockUser = useCallback(
+    (blockedSessionId: string): Promise<{ ok: boolean; error?: string }> =>
+      new Promise((resolve) => {
+        const socket = socketRef.current;
+        if (!socket?.connected) {
+          resolve({ ok: false, error: 'Connection is unavailable. Please try again.' });
+          return;
+        }
+
+        socket.timeout(5000).emit(
+          'chat:unblock',
+          { sessionId: blockedSessionId },
+          (timeoutError: Error | null, ack: { ok?: boolean; error?: string }) => {
+            if (timeoutError) {
+              resolve({ ok: false, error: 'Unblocking timed out. Please try again.' });
+              return;
+            }
+            if (!ack?.ok) {
+              resolve({ ok: false, error: ack?.error || 'Could not unblock user.' });
+              return;
+            }
+            setBlockedUsers((users) =>
+              users.filter((user) => user.sessionId !== blockedSessionId)
+            );
+            resolve({ ok: true });
+          }
+        );
+      }),
     []
   );
 
@@ -1366,7 +1412,9 @@ export function useSocketChat() {
     endedNotice,
     rateLimitNotice,
     errorNotice,
-    blockedCount,
+    blockedCount: blockedUsers.length,
+    blockedUsers,
+    unblockUser,
     startSearching,
     updateProfile,
     resumeSession,

@@ -8,6 +8,7 @@ import {
   UserMinus,
   Users,
 } from 'lucide-react';
+import { formatLastSeen } from '../shared/chatLogic';
 import type { ChatMessageItem, FriendsState, FriendThreadState } from '../types/chat';
 import { FriendsPanel } from './FriendsPanel';
 import { MessageComposer } from './MessageComposer';
@@ -181,7 +182,13 @@ export const FriendsHub: React.FC<FriendsHubProps> = ({
                       {activeFriendChat.friend.username}
                     </div>
                     <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
-                      <span>{activeFriendChat.friend.online ? 'Online now' : 'Offline'}</span>
+                      <span>
+                        {activeFriendChat.friend.online
+                          ? 'Online now'
+                          : activeFriendChat.friend.lastSeenAt
+                            ? formatLastSeen(activeFriendChat.friend.lastSeenAt)
+                            : 'Offline'}
+                      </span>
                       <span aria-hidden="true">·</span>
                       <span>
                         {activeFriendChat.incognito ? 'Incognito on' : 'Saved chat'}

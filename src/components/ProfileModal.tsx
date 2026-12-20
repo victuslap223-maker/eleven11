@@ -6,12 +6,14 @@ import {
   validateProfileInput,
   type GenderOption,
 } from '../shared/chatLogic';
-import type { UserSessionProfile } from '../types/chat';
+import type { BlockedUser, UserSessionProfile } from '../types/chat';
 
 interface ProfileModalProps {
   isOpen: boolean;
   initialProfile: Omit<UserSessionProfile, 'sessionId'>;
+  blockedUsers: BlockedUser[];
   onClose: () => void;
+  onUnblock: (sessionId: string) => Promise<{ ok: boolean; error?: string }>;
   onSave: (
     profile: Omit<UserSessionProfile, 'sessionId'>
   ) => Promise<{ ok: boolean; error?: string }>;
@@ -27,7 +29,9 @@ const GENDER_OPTIONS: Array<{ value: GenderOption; label: string }> = [
 export const ProfileModal: React.FC<ProfileModalProps> = ({
   isOpen,
   initialProfile,
+  blockedUsers,
   onClose,
+  onUnblock,
   onSave,
 }) => {
   const [username, setUsername] = useState(initialProfile.username);
@@ -37,6 +41,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const [interestInput, setInterestInput] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [unblockingSessionId, setUnblockingSessionId] = useState<string | null>(null);
+  const [unblockError, setUnblockError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -87,6 +93,14 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
       return;
     }
     onClose();
+  };
+
+  const handleUnblock = async (sessionId: string) => {
+    setUnblockingSessionId(sessionId);
+    setUnblockError(null);
+    const result = await onUnblock(sessionId);
+    setUnblockingSessionId(null);
+    if (!result.ok) setUnblockError(result.error || 'Could not unblock user.');
   };
 
   return (
@@ -289,6 +303,45 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             </button>
           </div>
         </form>
+        <section className="mt-5 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+          <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+            Blocked users
+          </h3>
+          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+            Unblock someone to allow them to match with you again.
+          </p>
+          {blockedUsers.length === 0 ? (
+            <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
+              You haven’t blocked anyone.
+            </p>
+          ) : (
+            <ul className="mt-3 space-y-2">
+              {blockedUsers.map((user) => (
+                <li
+                  key={user.sessionId}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 dark:border-zinc-800 dark:bg-black"
+                >
+                  <span className="truncate text-sm font-medium text-zinc-800 dark:text-zinc-200">
+                    {user.username}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void handleUnblock(user.sessionId)}
+                    disabled={unblockingSessionId !== null}
+                    className="min-h-9 shrink-0 rounded-lg border border-zinc-300 px-3 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  >
+                    {unblockingSessionId === user.sessionId ? 'Unblocking…' : 'Unblock'}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {unblockError && (
+            <p role="alert" className="mt-2 text-xs font-medium text-red-600 dark:text-red-400">
+              {unblockError}
+            </p>
+          )}
+        </section>
       </div>
     </div>
   );

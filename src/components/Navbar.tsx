@@ -34,7 +34,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           className="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50 whitespace-nowrap shrink-0"
         >
           <ElevnMark size="sm" />
-          <span>eleven:11</span>
+          <span>11:11</span>
         </a>
 
         <nav

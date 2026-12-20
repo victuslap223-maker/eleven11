@@ -510,14 +510,14 @@ export function getSharedInterests(aInterests: string[], bInterests: string[]): 
 }
 
 /**
- * Finds the best compatible match in the waiting queue.
- * Prioritizes shared interests and older waiting users while respecting blocks.
+ * Finds the best compatible match while excluding blocked users and accepted friends.
  */
 export function findBestMatch(
   seeker: QueuedSeeker,
   queue: QueuedSeeker[],
   isBlockedPair: (sessionA: string, sessionB: string) => boolean,
-  now: number = Date.now()
+  now: number = Date.now(),
+  isFriendPair: (friendA: string, friendB: string) => boolean = () => false
 ): MatchResult | null {
   let best: MatchResult | null = null;
 
@@ -526,6 +526,14 @@ export function findBestMatch(
       continue;
     }
     if (isBlockedPair(seeker.sessionId, candidate.sessionId)) {
+      continue;
+    }
+    if (
+      isFriendPair(
+        seeker.friendId || seeker.sessionId,
+        candidate.friendId || candidate.sessionId
+      )
+    ) {
       continue;
     }
 
@@ -661,6 +669,26 @@ export function formatTime(isoOrDate: string | number | Date): string {
   const date = isoOrDate instanceof Date ? isoOrDate : new Date(isoOrDate);
   if (Number.isNaN(date.getTime())) return '';
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+export function formatLastSeen(
+  isoOrDate: string | number | Date,
+  now = Date.now()
+): string {
+  const date = isoOrDate instanceof Date ? isoOrDate : new Date(isoOrDate);
+  if (Number.isNaN(date.getTime())) return '';
+
+  const minutes = Math.floor(Math.max(0, now - date.getTime()) / 60_000);
+  if (minutes < 1) return 'Last seen just now';
+  if (minutes < 60) return `Last seen ${minutes}m ago`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `Last seen ${hours}h ago`;
+
+  return `Last seen ${date.toLocaleString([], {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  })}`;
 }
 
 export function calculateMessageExpiry(createdAt: Date, ttlSeconds = MESSAGE_TTL_SECONDS): Date {

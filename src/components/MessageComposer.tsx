@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Camera, Mic, MicOff, Send, X } from 'lucide-react';
+import { Camera, Mic, MicOff, Send, SkipForward, X } from 'lucide-react';
 import {
   IMAGE_MAX_BYTES,
   MESSAGE_MAX_LEN,
@@ -17,6 +17,7 @@ interface MessageComposerProps {
     type: 'image' | 'audio',
     content: string
   ) => Promise<{ ok: boolean; error?: string }>;
+  onSkip?: () => void;
   onTyping: (isTyping: boolean) => void;
   onError: (message: string | null) => void;
   autoFocusKey?: string | null;
@@ -29,6 +30,7 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
   active,
   onSendMessage,
   onSendMedia,
+  onSkip,
   onTyping,
   onError,
   autoFocusKey,
@@ -374,7 +376,7 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
           onClick={() => imageInputRef.current?.click()}
           disabled={mediaBusy || recording || Boolean(voiceNotePreview)}
           aria-label="Share view-once image"
-          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-black dark:text-zinc-300 dark:hover:bg-zinc-900 disabled:opacity-40 transition-colors cursor-pointer sm:h-11 sm:w-11"
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100 dark:border-sky-900/70 dark:bg-sky-950/40 dark:text-sky-300 dark:hover:bg-sky-950/70 disabled:opacity-40 transition-colors cursor-pointer sm:h-11 sm:w-11"
         >
           <Camera className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -386,7 +388,7 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
           className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors disabled:opacity-40 cursor-pointer sm:h-11 sm:w-11 ${
             recording
               ? 'border-red-300 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300'
-              : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-black dark:text-zinc-300 dark:hover:bg-black'
+              : 'border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100 dark:border-violet-900/70 dark:bg-violet-950/40 dark:text-violet-300 dark:hover:bg-violet-950/70'
           }`}
         >
           {recording ? (
@@ -395,6 +397,18 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
             <Mic className="h-4 w-4" aria-hidden="true" />
           )}
         </button>
+        {onSkip && (
+          <button
+            type="button"
+            onClick={onSkip}
+            aria-label="Skip this chat and find another"
+            title="Skip this chat and find another"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-orange-200 bg-orange-50 text-orange-700 transition-colors hover:bg-orange-100 dark:border-orange-900/70 dark:bg-orange-950/40 dark:text-orange-300 dark:hover:bg-orange-950/70 sm:h-11 sm:w-auto sm:gap-1.5 sm:px-3"
+          >
+            <SkipForward className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Skip</span>
+          </button>
+        )}
         <div className="relative min-w-0 flex-1">
           <label htmlFor="chat-message-input" className="sr-only">
             Message

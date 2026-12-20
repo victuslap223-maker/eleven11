@@ -143,7 +143,12 @@ async function migrateLegacyFriendMessages(roomId?: string) {
 }
 
 interface FriendsState {
-  friends: Array<{ friendId: string; username: string; online: boolean }>;
+  friends: Array<{
+    friendId: string;
+    username: string;
+    online: boolean;
+    lastSeenAt: string | null;
+  }>;
   incomingRequests: Array<{ requestId: string; friendId: string; username: string }>;
   outgoingRequests: Array<{ requestId: string; friendId: string; username: string }>;
 }
@@ -366,25 +371,45 @@ async function bootstrap() {
     })
       .sort({ updatedAt: -1 })
       .lean();
+    const acceptedRequests = requests.filter((request) => request.status === 'accepted');
+    const peerFriendIds = acceptedRequests.map((request) =>
+      request.requesterFriendId === friendId
+        ? request.recipientFriendId
+        : request.requesterFriendId
+    );
+    const activeSessions =
+      peerFriendIds.length > 0
+        ? await SessionModel.find(
+            { friendId: { $in: peerFriendIds } },
+            { friendId: 1, lastActiveAt: 1 }
+          )
+            .sort({ lastActiveAt: -1 })
+            .lean()
+        : [];
+    const lastSeenByFriendId = new Map<string, string>();
+    for (const session of activeSessions) {
+      if (session.friendId && !lastSeenByFriendId.has(session.friendId)) {
+        lastSeenByFriendId.set(session.friendId, session.lastActiveAt.toISOString());
+      }
+    }
 
     return {
-      friends: requests
-        .filter((request) => request.status === 'accepted')
-        .map((request) => {
-          const peerFriendId =
-            request.requesterFriendId === friendId
-              ? request.recipientFriendId
-              : request.requesterFriendId;
-          const storedName =
-            request.requesterFriendId === friendId
-              ? request.recipientName
-              : request.requesterName;
-          return {
-            friendId: peerFriendId,
-            username: friendUsernames.get(peerFriendId) || storedName,
-            online: isFriendOnline(peerFriendId),
-          };
-        }),
+      friends: acceptedRequests.map((request) => {
+        const peerFriendId =
+          request.requesterFriendId === friendId
+            ? request.recipientFriendId
+            : request.requesterFriendId;
+        const storedName =
+          request.requesterFriendId === friendId
+            ? request.recipientName
+            : request.requesterName;
+        return {
+          friendId: peerFriendId,
+          username: friendUsernames.get(peerFriendId) || storedName,
+          online: isFriendOnline(peerFriendId),
+          lastSeenAt: lastSeenByFriendId.get(peerFriendId) || null,
+        };
+      }),
       incomingRequests: requests
         .filter(
           (request) =>
@@ -459,11 +484,24 @@ async function bootstrap() {
     inMemoryBlocks.add(`${b.blockerSessionId}::${b.blockedSessionId}`);
   }
 
+  const acceptedFriendPairs = new Set<string>();
+  const existingFriendships = await FriendRequestModel.find(
+    { status: 'accepted' },
+    { pairKey: 1 }
+  ).lean();
+  for (const friendship of existingFriendships) {
+    acceptedFriendPairs.add(friendship.pairKey);
+  }
+
   function isBlockedPair(sessionA: string, sessionB: string): boolean {
     return (
       inMemoryBlocks.has(`${sessionA}::${sessionB}`) ||
       inMemoryBlocks.has(`${sessionB}::${sessionA}`)
     );
+  }
+
+  function isFriendPair(friendA: string, friendB: string): boolean {
+    return acceptedFriendPairs.has(getFriendPairKey(friendA, friendB));
   }
 
   async function addBlock(blockerSessionId: string, blockedSessionId: string): Promise<void> {
@@ -476,6 +514,22 @@ async function bootstrap() {
       { $setOnInsert: { blockerSessionId, blockedSessionId } },
       { upsert: true }
     );
+  }
+
+  async function getBlockedUsers(blockerSessionId: string) {
+    const blocks = await BlockModel.find(
+      { blockerSessionId },
+      { blockedSessionId: 1 }
+    ).lean();
+    const sessions = await SessionModel.find(
+      { sessionId: { $in: blocks.map((block) => block.blockedSessionId) } },
+      { sessionId: 1, username: 1 }
+    ).lean();
+    const usernames = new Map(sessions.map((session) => [session.sessionId, session.username]));
+    return blocks.map((block) => ({
+      sessionId: block.blockedSessionId,
+      username: usernames.get(block.blockedSessionId) || 'Former stranger',
+    }));
   }
 
   const frontendOrigins = (process.env.FRONTEND_ORIGINS || '')
@@ -576,7 +630,7 @@ async function bootstrap() {
       }
     }
 
-    const match = findBestMatch(seeker, waitingQueue, isBlockedPair);
+    const match = findBestMatch(seeker, waitingQueue, isBlockedPair, Date.now(), isFriendPair);
     if (!match) {
       return false;
     }
@@ -734,6 +788,7 @@ async function bootstrap() {
           { sessionId: sessionInfo.sessionId },
           {
             $set: {
+              friendId: sessionInfo.friendId,
               username: sessionInfo.username,
               age: sessionInfo.age,
               gender: sessionInfo.gender,
@@ -875,6 +930,7 @@ async function bootstrap() {
         }
         const roomSnapshot = {
           roomId: room.roomId,
+          blockedUsers: await getBlockedUsers(sessionId),
           partner: {
             sessionId: partner.sessionId,
             username: partner.username,
@@ -900,7 +956,14 @@ async function bootstrap() {
 
         void SessionModel.updateOne(
           { sessionId },
-          { $set: { online: true, status: 'chatting', lastActiveAt: new Date() } }
+          {
+            $set: {
+              friendId: participant.friendId,
+              online: true,
+              status: 'chatting',
+              lastActiveAt: new Date(),
+            },
+          }
         ).catch((err) => console.error('[socket] session:resume update error:', err));
 
         if (partnerOnline) {
@@ -945,6 +1008,12 @@ async function bootstrap() {
           friendUsernames.set(friendId, rec.username.trim().slice(0, 24));
         }
         bindFriendSocket(socket.id, friendId);
+        if (clientSessionId) {
+          await SessionModel.updateOne(
+            { sessionId: clientSessionId },
+            { $set: { friendId, lastActiveAt: new Date(), online: true } }
+          );
+        }
         ack?.({ ok: true, friendId, state: await getFriendsState(friendId) });
         void notifyFriendsPresence(friendId).catch((err) =>
           console.error('[socket] friends presence notify error:', err)
@@ -1063,6 +1132,11 @@ async function bootstrap() {
         request.status = rec.accept ? 'accepted' : 'declined';
         request.respondedAt = new Date();
         await request.save();
+        if (rec.accept) {
+          acceptedFriendPairs.add(request.pairKey);
+        } else {
+          acceptedFriendPairs.delete(request.pairKey);
+        }
 
         const [recipientState, requesterState] = await Promise.all([
           getFriendsState(friendId),
@@ -1382,6 +1456,7 @@ async function bootstrap() {
         const pairKey = getFriendPairKey(viewerFriendId, targetFriendId);
         const dmRoomId = getFriendRoomId(viewerFriendId, targetFriendId);
         await FriendRequestModel.deleteOne({ pairKey });
+        acceptedFriendPairs.delete(pairKey);
         friendIncognitoRooms.delete(dmRoomId);
         friendIncognitoImages.delete(dmRoomId);
         const [viewerState, targetState] = await Promise.all([
@@ -1443,6 +1518,7 @@ async function bootstrap() {
           { sessionId },
           {
             $set: {
+              friendId: sessionInfo.friendId,
               username: sessionInfo.username,
               age: sessionInfo.age,
               gender: sessionInfo.gender,
@@ -1468,6 +1544,7 @@ async function bootstrap() {
           queuedAt: Date.now(),
         };
 
+        const blockedUsers = await getBlockedUsers(sessionId);
         const matched = await attemptMatch(socket, seeker);
         if (!matched) {
           waitingQueue.push(seeker);
@@ -1478,7 +1555,7 @@ async function bootstrap() {
           broadcastLiveStats();
         }
 
-        ack?.({ ok: true, session: sessionInfo, matched });
+        ack?.({ ok: true, session: sessionInfo, matched, blockedUsers });
       } catch (err) {
         console.error('[socket] queue:join error:', err);
         ack?.({ ok: false, error: 'Unable to enter matchmaking queue.' });
@@ -1828,14 +1905,36 @@ async function bootstrap() {
       }
     });
 
+    socket.on('chat:unblock', async (payload: unknown, ack?: (res: unknown) => void) => {
+      try {
+        const info = socketSessions.get(socket.id);
+        const rec =
+          payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {};
+        const blockedSessionId =
+          typeof rec.sessionId === 'string' ? rec.sessionId.trim() : '';
+        if (!info || blockedSessionId.length < 6 || blockedSessionId === info.sessionId) {
+          ack?.({ ok: false, error: 'Invalid blocked user.' });
+          return;
+        }
+
+        await BlockModel.deleteOne({
+          blockerSessionId: info.sessionId,
+          blockedSessionId,
+        });
+        inMemoryBlocks.delete(`${info.sessionId}::${blockedSessionId}`);
+        ack?.({ ok: true });
+      } catch (err) {
+        console.error('[socket] chat:unblock error:', err);
+        ack?.({ ok: false, error: 'Failed to unblock user.' });
+      }
+    });
+
     socket.on('disconnect', async () => {
       const info = socketSessions.get(socket.id);
       const unboundFriendId = unbindFriendSocket(socket.id);
-      if (unboundFriendId && !isFriendOnline(unboundFriendId)) {
-        void notifyFriendsPresence(unboundFriendId).catch((err) =>
-          console.error('[socket] friends disconnect presence error:', err)
-        );
-      }
+      const shouldNotifyFriends = unboundFriendId
+        ? !isFriendOnline(unboundFriendId)
+        : false;
       if (
         info &&
         sessionToSocket.has(info.sessionId) &&
@@ -1894,6 +1993,11 @@ async function bootstrap() {
 
       socketSessions.delete(socket.id);
       broadcastLiveStats();
+      if (shouldNotifyFriends && unboundFriendId) {
+        void notifyFriendsPresence(unboundFriendId).catch((err) =>
+          console.error('[socket] friends disconnect presence error:', err)
+        );
+      }
     });
   });
 

@@ -269,6 +269,7 @@ export default function App() {
         rateLimitNotice={chat.rateLimitNotice}
         errorNotice={chat.errorNotice}
         blockedCount={chat.blockedCount}
+        blockedUsers={chat.blockedUsers}
         onSelectSection={setActiveSection}
         onOpenFriendChat={chat.openFriendChat}
         onCloseFriendChat={chat.closeFriendChat}
@@ -286,11 +287,11 @@ export default function App() {
         onViewImage={chat.viewImageOnce}
         onTyping={chat.notifyTyping}
         onNextStranger={() => void handleSearchAgain()}
-        onEndChat={chat.endChat}
         onCancelSearch={handleCancelSearch}
         onLogout={handleLogout}
         onUpdateProfile={handleUpdateProfile}
         onReportBlock={chat.submitReportAndBlock}
+        onUnblockUser={chat.unblockUser}
       />
     );
   }
