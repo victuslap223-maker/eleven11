@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Moon, Sun, Users, X } from 'lucide-react';
 import {
-  suggestUsernameVariants,
   validateProfileInput,
   type GenderOption,
 } from '../shared/chatLogic';
@@ -13,6 +12,7 @@ import { ElevnMark } from './ElevnMark';
 import type { ReactNode } from 'react';
 
 interface LandingPageProps {
+  connected: boolean;
   theme: ThemeMode;
   onToggleTheme: () => void;
   initialProfile: Omit<UserSessionProfile, 'sessionId'> | null;
@@ -20,6 +20,9 @@ interface LandingPageProps {
     profile: Omit<UserSessionProfile, 'sessionId'>,
     destination: 'match' | 'friends'
   ) => Promise<{ ok: boolean; error?: string; suggestions?: string[] }>;
+  onSuggestUsernames: (
+    username: string
+  ) => Promise<{ ok: boolean; suggestions: string[]; error?: string }>;
   friendsState: FriendsState;
   unreadFriendCounts: Record<string, number>;
   activeSection: AppSection;
@@ -37,10 +40,12 @@ const GENDER_OPTIONS: Array<{ value: GenderOption; label: string }> = [
 ];
 
 export const LandingPage: React.FC<LandingPageProps> = ({
+  connected,
   theme,
   onToggleTheme,
   initialProfile,
   onStartChat,
+  onSuggestUsernames,
   friendsState,
   unreadFriendCounts,
 }) => {
@@ -56,14 +61,58 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   );
   const [formError, setFormError] = useState<string | null>(null);
   const [nameSuggestions, setNameSuggestions] = useState<string[]>([]);
+  const [nameSuggestionError, setNameSuggestionError] = useState<string | null>(null);
+  const [checkingSuggestions, setCheckingSuggestions] = useState(false);
+  const [nameTaken, setNameTaken] = useState(false);
   const [showEntryForm, setShowEntryForm] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [submittingTarget, setSubmittingTarget] = useState<'match' | 'friends' | null>(
     null
   );
-  const displayedNameSuggestions =
-    nameSuggestions.length > 0 ? nameSuggestions : suggestUsernameVariants(username);
+  const displayedNameSuggestions = nameSuggestions;
+
+  useEffect(() => {
+    let active = true;
+    const query = username.trim();
+    if (
+      !showEntryForm ||
+      query.length < 2 ||
+      query.length > 24 ||
+      !/^[a-zA-Z0-9 _-]+$/.test(query)
+    ) {
+      setNameSuggestions([]);
+      setNameSuggestionError(null);
+      setCheckingSuggestions(false);
+      return;
+    }
+    if (!connected) {
+      setNameSuggestions([]);
+      setNameSuggestionError(null);
+      setCheckingSuggestions(true);
+      return;
+    }
+
+    setCheckingSuggestions(true);
+    setNameSuggestionError(null);
+    const timer = window.setTimeout(() => {
+      void onSuggestUsernames(query).then((result) => {
+        if (!active) return;
+        setCheckingSuggestions(false);
+        if (result.ok) {
+          setNameSuggestions(result.suggestions);
+        } else {
+          setNameSuggestions([]);
+          setNameSuggestionError(result.error || 'Could not check name availability.');
+        }
+      });
+    }, 350);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [connected, onSuggestUsernames, showEntryForm, username]);
   useEffect(() => {
     if (!showEntryForm) return;
     const dialog = entryDialogRef.current;
@@ -105,6 +154,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const submitEntry = async (destination: 'match' | 'friends') => {
     setFormError(null);
     setNameSuggestions([]);
+    setNameTaken(false);
     if (!acceptedTerms) {
       setFormError('Please agree to the Terms & Community Guidelines before continuing.');
       termsCheckboxRef.current?.focus();
@@ -129,6 +179,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     if (!res.ok) {
       setFormError(res.error || 'Could not enter 11:11 right now.');
       setNameSuggestions(res.suggestions || []);
+      setNameTaken(Boolean(res.suggestions?.length));
     }
   };
 
@@ -279,17 +330,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       onChange={(e) => {
                         setUsername(e.target.value);
                         setNameSuggestions([]);
+                        setNameTaken(false);
                         if (formError) setFormError(null);
                       }}
                       placeholder="e.g. John"
                       className="mt-2 w-full min-h-[48px] rounded-xl border border-zinc-200 bg-zinc-50/70 px-4 py-2.5 text-sm font-medium text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-black dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-600 transition-colors"
                     />
+                    {checkingSuggestions && (
+                      <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+                        {connected ? 'Checking available names…' : 'Connecting to check names…'}
+                      </p>
+                    )}
+                    {nameSuggestionError && (
+                      <p role="status" className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+                        {nameSuggestionError}
+                      </p>
+                    )}
                     {displayedNameSuggestions.length > 0 && (
                       <div className="mt-2">
                         <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                          {nameSuggestions.length > 0
-                            ? 'That name is taken. Try one of these:'
-                            : 'Suggestions based on your name:'}
+                          {nameTaken
+                            ? 'That name is taken. Try an available option:'
+                            : 'Available name ideas:'}
                         </p>
                         <div className="mt-1.5 flex flex-wrap gap-1.5">
                           {displayedNameSuggestions.map((suggestion) => (

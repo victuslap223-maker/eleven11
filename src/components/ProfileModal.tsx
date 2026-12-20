@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { UserCog, X } from 'lucide-react';
 import {
-  suggestUsernameVariants,
   validateProfileInput,
   type GenderOption,
 } from '../shared/chatLogic';
@@ -41,8 +40,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const [saving, setSaving] = useState(false);
   const [unblockingSessionId, setUnblockingSessionId] = useState<string | null>(null);
   const [unblockError, setUnblockError] = useState<string | null>(null);
-  const displayedNameSuggestions =
-    nameSuggestions.length > 0 ? nameSuggestions : suggestUsernameVariants(username);
+  const displayedNameSuggestions = nameSuggestions;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -160,7 +158,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 <p className="text-xs text-zinc-600 dark:text-zinc-400">
                   {nameSuggestions.length > 0
                     ? 'That name is taken. Try one of these:'
-                    : 'Suggestions based on your name:'}
+                    : 'Available name ideas:'}
                 </p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {displayedNameSuggestions.map((suggestion) => (

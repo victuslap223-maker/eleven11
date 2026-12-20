@@ -13,6 +13,7 @@ import {
   getFriendPairKey,
   getFriendRoomId,
   resolveTabFriendId,
+  generateUsernameCandidates,
   suggestUsernameVariants,
   type QueuedSeeker,
   type StorageLike,
@@ -61,18 +62,23 @@ test('validateProfileInput rejects short or unsafe usernames', () => {
   assert.equal(scriptRes.ok, false);
 });
 
-test('suggestUsernameVariants offers clickable variants of the entered name', () => {
-  assert.deepEqual(suggestUsernameVariants('Anjali'), [
-    'Anjali01',
-    'Anjali02',
-    'Anjali03',
-  ]);
-  assert.deepEqual(suggestUsernameVariants('John38'), [
-    'John01',
-    'John02',
-    'John03',
-  ]);
-  assert.deepEqual(suggestUsernameVariants('J'), []);
+test('username suggestions vary formats and avoid duplicates', () => {
+  const randomValues = [0.276, 0.751, 0.0276, 0.08725, 0.232];
+  let randomIndex = 0;
+  const suggestions = generateUsernameCandidates(
+    'Anjali',
+    5,
+    () => randomValues[randomIndex++ % randomValues.length]
+  );
+
+  assert.equal(suggestions.length, 5);
+  assert.equal(new Set(suggestions.map((name) => name.toLowerCase())).size, 5);
+  assert.ok(suggestions.includes('Anjali276'));
+  assert.ok(suggestions.includes('Anjali751'));
+  assert.ok(suggestions.includes('njali08725'));
+  assert.ok(suggestions.includes('Anjlai-232'));
+  assert.equal(suggestUsernameVariants('Anjali').length, 5);
+  assert.deepEqual(generateUsernameCandidates('J'), []);
 });
 
 test('normalizeInterests caps tags at 8 and deduplicates', () => {

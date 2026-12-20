@@ -44,7 +44,11 @@ export const USERNAME_MAX_LEN = 24;
 export const MESSAGE_MAX_LEN = 1000;
 export const IMAGE_MAX_BYTES = 1_000_000;
 
-export function suggestUsernameVariants(username: string): string[] {
+export function generateUsernameCandidates(
+  username: string,
+  count = 20,
+  random: () => number = Math.random
+): string[] {
   const cleaned = username
     .trim()
     .replace(/\s+/g, ' ')
@@ -52,8 +56,56 @@ export function suggestUsernameVariants(username: string): string[] {
   const baseName = cleaned.replace(/[0-9_-]+$/, '') || cleaned;
   if (baseName.length < USERNAME_MIN_LEN) return [];
 
-  const prefix = baseName.slice(0, USERNAME_MAX_LEN - 2);
-  return [1, 2, 3].map((suffix) => `${prefix}${String(suffix).padStart(2, '0')}`);
+  const typoIndex = Math.max(0, baseName.length - 3);
+  const typoName =
+    baseName.slice(0, typoIndex) +
+    baseName[typoIndex + 1] +
+    baseName[typoIndex] +
+    baseName.slice(typoIndex + 2);
+  const makeVariant = (name: string, separator: string, digits: number) => {
+    const suffix = Math.floor(random() * 10 ** digits)
+      .toString()
+      .padStart(digits, '0');
+    const prefixLength = USERNAME_MAX_LEN - separator.length - suffix.length;
+    return `${name.slice(0, prefixLength)}${separator}${suffix}`;
+  };
+  const variants: string[] = [];
+  const seen = new Set<string>();
+  const maxAttempts = Math.max(count * 10, 10);
+
+  for (let attempt = 0; variants.length < count && attempt < maxAttempts; attempt += 1) {
+    let candidate = '';
+    switch (attempt % 6) {
+      case 0:
+      case 1:
+        candidate = makeVariant(baseName, '', 3);
+        break;
+      case 2:
+        candidate = makeVariant(baseName, '', 4);
+        break;
+      case 3:
+        candidate = makeVariant(baseName.slice(1), '', 5);
+        break;
+      case 4:
+        candidate = makeVariant(typoName, '-', 3);
+        break;
+      default:
+        candidate = makeVariant(baseName, '_', 4);
+        break;
+    }
+
+    const key = candidate.toLowerCase();
+    if (candidate.length >= USERNAME_MIN_LEN && !seen.has(key)) {
+      seen.add(key);
+      variants.push(candidate);
+    }
+  }
+
+  return variants;
+}
+
+export function suggestUsernameVariants(username: string): string[] {
+  return generateUsernameCandidates(username, 5);
 }
 export const VOICE_NOTE_MAX_BYTES = 500_000;
 export const MAX_INTERESTS = 8;

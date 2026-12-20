@@ -133,10 +133,23 @@ export default function App() {
       return;
     }
     resumeAttemptedRef.current = true;
-    void chat.resumeSession(savedDraftProfile).then((result) => {
-      if (result.ok) setRestoredFromRefresh(false);
+    void chat.resumeSession(savedDraftProfile).then(async (result) => {
+      if (result.ok) {
+        setRestoredFromRefresh(false);
+        return;
+      }
+      if (result.noActiveConversation) {
+        const registration = await chat.registerSession(savedDraftProfile);
+        if (registration.ok) setRestoredFromRefresh(false);
+      }
     });
-  }, [chat.connected, chat.resumeSession, restoredFromRefresh, savedDraftProfile]);
+  }, [
+    chat.connected,
+    chat.registerSession,
+    chat.resumeSession,
+    restoredFromRefresh,
+    savedDraftProfile,
+  ]);
 
   const handleStartChat = async (
     input: Omit<UserSessionProfile, 'sessionId'>,
@@ -278,10 +291,12 @@ export default function App() {
 
   return (
     <LandingPage
+      connected={chat.connected}
       theme={theme}
       onToggleTheme={toggleTheme}
       initialProfile={savedDraftProfile}
       onStartChat={handleStartChat}
+      onSuggestUsernames={chat.suggestUsernames}
       friendsState={chat.friendsState}
       unreadFriendCounts={chat.unreadFriendCounts}
       activeSection={activeSection}

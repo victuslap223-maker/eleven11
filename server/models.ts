@@ -39,6 +39,10 @@ const SessionSchema = new Schema<ISession>(
 
 // Automatically remove stale anonymous sessions after 24 hours of inactivity
 SessionSchema.index({ lastActiveAt: 1 }, { expireAfterSeconds: 86400 });
+SessionSchema.index(
+  { username: 1, lastActiveAt: -1 },
+  { collation: { locale: 'en', strength: 2 } }
+);
 
 export interface IChatRoom extends Document {
   roomId: string;

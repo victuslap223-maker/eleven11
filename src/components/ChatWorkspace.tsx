@@ -96,7 +96,7 @@ interface ChatWorkspaceProps {
     error?: string;
     status?: FriendLookupStatus;
   }>;
-  onLookupFriend: (friendId: string) => Promise<{
+  onLookupFriend: (query: string) => Promise<{
     ok: boolean;
     error?: string;
     result?: FriendLookupResult;
@@ -186,7 +186,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
   const logoutDialogRef = useRef<HTMLDialogElement | null>(null);
   const skipDialogRef = useRef<HTMLDialogElement | null>(null);
   const [friendNotification, setFriendNotification] = useState<{
-    kind: 'request' | 'accepted';
+    kind: 'request' | 'accepted' | 'sent';
     username: string;
   } | null>(null);
   const [friendNotificationClosing, setFriendNotificationClosing] = useState(false);
@@ -216,9 +216,9 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
     setFriendNotificationClosing(false);
     const closeTimer = window.setTimeout(
       () => setFriendNotificationClosing(true),
-      4_700
+      2_700
     );
-    const removeTimer = window.setTimeout(() => setFriendNotification(null), 5_000);
+    const removeTimer = window.setTimeout(() => setFriendNotification(null), 3_000);
     return () => {
       window.clearTimeout(closeTimer);
       window.clearTimeout(removeTimer);
@@ -304,13 +304,23 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
   const handleFriendAction = async () => {
     if (friendActionBusy) return;
     setFriendActionBusy(true);
-    const result =
-      partnerFriendStatus === 'incoming' && partnerFriendRequestId
-        ? await onRespondToFriendRequest(partnerFriendRequestId, true)
-        : await onSendFriendRequest();
+    if (partnerFriendStatus === 'incoming' && partnerFriendRequestId) {
+      const result = await onRespondToFriendRequest(partnerFriendRequestId, true);
+      setFriendActionBusy(false);
+      if (!result.ok) setComposerError(result.error || 'Could not update friend request.');
+      else setComposerError(null);
+      return;
+    }
+
+    const result = await onSendFriendRequest();
     setFriendActionBusy(false);
     if (!result.ok) setComposerError(result.error || 'Could not update friend request.');
-    else setComposerError(null);
+    else {
+      setComposerError(null);
+      if (result.status === 'outgoing' && partner) {
+        setFriendNotification({ kind: 'sent', username: partner.username });
+      }
+    }
   };
 
   const handleViewImage = async (message: ChatMessageItem) => {
@@ -507,7 +517,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
         >
           <div           className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-white p-3.5 shadow-xl shadow-zinc-950/10 dark:border-emerald-900/70 dark:bg-black dark:shadow-black/40">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
-              {friendNotification.kind === 'request' ? (
+              {friendNotification.kind !== 'accepted' ? (
                 <UserPlus className="h-5 w-5" aria-hidden="true" />
               ) : (
                 <Check className="h-5 w-5" aria-hidden="true" />
@@ -517,12 +527,16 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
               <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                 {friendNotification.kind === 'request'
                   ? 'New friend request'
-                  : 'You’re friends now'}
+                  : friendNotification.kind === 'sent'
+                    ? 'Friend request sent'
+                    : 'You’re friends now'}
               </p>
               <p className="mt-0.5 truncate text-xs text-zinc-600 dark:text-zinc-400">
                 {friendNotification.kind === 'request'
                   ? `${friendNotification.username} sent you a friend request.`
-                  : `You and ${friendNotification.username} are now friends. Find them in Friends.`}
+                  : friendNotification.kind === 'sent'
+                    ? `Your request to ${friendNotification.username} was sent.`
+                    : `You and ${friendNotification.username} are now friends. Find them in Friends.`}
               </p>
             </div>
             {friendNotification.kind === 'request' && (
@@ -602,7 +616,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
           <button
             type="button"
             onClick={() => onSelectSection('search')}
-            aria-label="Find friends by ID"
+            aria-label="Find friends by username or ID"
             className={`inline-flex min-h-9 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-all cursor-pointer sm:min-h-[32px] sm:gap-1.5 sm:px-3 sm:text-xs ${
               activeSection === 'search'
                 ? 'bg-white text-zinc-950 shadow-2xs dark:bg-orange-500 dark:text-white'
@@ -729,9 +743,12 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
           </main>
         ) : activeSection === 'search' ? (
           <FriendSearchPage
+            username={profile.username}
             friendId={friendId}
+            profileReady={!workspaceRestored}
             onLookupFriend={onLookupFriend}
             onSendFriendRequest={onSendFriendRequest}
+            onRequestSent={(username) => setFriendNotification({ kind: 'sent', username })}
           />
         ) : (
           <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-[#fffaf1] dark:bg-black">

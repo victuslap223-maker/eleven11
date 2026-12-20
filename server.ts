@@ -22,6 +22,7 @@ import {
   MESSAGE_TTL_SECONDS,
   SessionSpamGuard,
   USERNAME_MAX_LEN,
+  generateUsernameCandidates,
   findBestMatch,
   getFriendPairKey,
   getFriendRoomId,
@@ -418,19 +419,43 @@ async function bootstrap() {
     sessionId: string,
     socketId: string
   ): Promise<string[]> {
-    const baseName = username.replace(/[0-9_-]+$/, '') || username;
-    const prefix = baseName.slice(0, USERNAME_MAX_LEN - 2);
-    const suggestions: string[] = [];
-    for (let suffix = 1; suffix <= 30 && suggestions.length < 3; suffix += 1) {
-      const candidate = `${prefix}${String(suffix).padStart(2, '0')}`;
-      if (
-        normalizeUsername(candidate) !== normalizeUsername(username) &&
-        !(await isUsernameUnavailable(candidate, sessionId, socketId))
-      ) {
-        suggestions.push(candidate);
+    const candidates = generateUsernameCandidates(username, 40);
+    if (candidates.length === 0) return [];
+
+    const existingSessions = await SessionModel.find(
+      {
+        username: { $in: candidates },
+        lastActiveAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+        ...(sessionId ? { sessionId: { $ne: sessionId } } : {}),
+      },
+      { username: 1 }
+    )
+      .collation({ locale: 'en', strength: 2 })
+      .lean();
+    const unavailableNames = new Set(
+      existingSessions.map((session) => normalizeUsername(session.username))
+    );
+
+    for (const [otherSocketId, otherSession] of socketSessions) {
+      if (otherSocketId !== socketId && otherSession.sessionId !== sessionId) {
+        unavailableNames.add(normalizeUsername(otherSession.username));
       }
     }
-    return suggestions;
+    for (const [claimedName, ownerSocketId] of usernameClaims) {
+      const ownerSessionId =
+        socketSessions.get(ownerSocketId)?.sessionId ||
+        socketClientSessionIds.get(ownerSocketId);
+      if (
+        ownerSocketId !== socketId &&
+        (!sessionId || ownerSessionId !== sessionId)
+      ) {
+        unavailableNames.add(claimedName);
+      }
+    }
+
+    return candidates
+      .filter((candidate) => !unavailableNames.has(normalizeUsername(candidate)))
+      .slice(0, 5);
   }
 
   async function getFriendsState(friendId: string): Promise<FriendsState> {
@@ -824,6 +849,43 @@ async function bootstrap() {
   io.on('connection', (socket) => {
     broadcastLiveStats();
 
+    socket.on(
+      'username:suggestions',
+      async (payload: unknown, ack?: (res: unknown) => void) => {
+        const rec =
+          payload && typeof payload === 'object'
+            ? (payload as Record<string, unknown>)
+            : {};
+        const username = typeof rec.username === 'string' ? rec.username.trim() : '';
+        if (
+          username.length < 2 ||
+          username.length > USERNAME_MAX_LEN ||
+          !/^[a-zA-Z0-9 _-]+$/.test(username)
+        ) {
+          ack?.({ ok: true, suggestions: [] });
+          return;
+        }
+
+        try {
+          const sessionId =
+            socketSessions.get(socket.id)?.sessionId ||
+            (typeof rec.sessionId === 'string' &&
+            /^[a-zA-Z0-9-]{12,64}$/.test(rec.sessionId)
+              ? rec.sessionId
+              : '');
+          const suggestions = await suggestAvailableUsernames(
+            username,
+            sessionId,
+            socket.id
+          );
+          ack?.({ ok: true, suggestions });
+        } catch (err) {
+          console.error('[socket] username:suggestions error:', err);
+          ack?.({ ok: false, error: 'Could not check username suggestions.' });
+        }
+      }
+    );
+
     socket.on('session:register', async (payload: unknown, ack?: (res: unknown) => void) => {
       let previousSession: SocketSessionInfo | undefined;
       let claimedUsername = '';
@@ -1213,10 +1275,23 @@ async function bootstrap() {
         }
         bindFriendSocket(socket.id, friendId);
         if (clientSessionId) {
-          await SessionModel.updateOne(
+          const savedSession = await SessionModel.findOneAndUpdate(
             { sessionId: clientSessionId },
-            { $set: { friendId, lastActiveAt: new Date(), online: true } }
-          );
+            { $set: { friendId, lastActiveAt: new Date(), online: true } },
+            { new: true }
+          ).lean();
+          if (savedSession) {
+            socketSessions.set(socket.id, {
+              sessionId: clientSessionId,
+              friendId,
+              username: savedSession.username,
+              age: savedSession.age ?? null,
+              gender: savedSession.gender,
+              interests: savedSession.interests,
+            });
+            sessionToSocket.set(clientSessionId, socket.id);
+            friendUsernames.set(friendId, savedSession.username);
+          }
         }
         ack?.({ ok: true, friendId, state: await getFriendsState(friendId) });
         void notifyFriendsPresence(friendId).catch((err) =>
@@ -1234,30 +1309,54 @@ async function bootstrap() {
         typeof rec.targetFriendId === 'string' && FRIEND_ID_PATTERN.test(rec.targetFriendId)
           ? rec.targetFriendId
           : '';
+      const targetUsername =
+        typeof rec.targetUsername === 'string' ? rec.targetUsername.trim() : '';
+      const canSearchUsername =
+        targetUsername.length >= 2 &&
+        targetUsername.length <= USERNAME_MAX_LEN &&
+        /^[a-zA-Z0-9 _-]+$/.test(targetUsername);
       const requesterFriendId = socketFriendIds.get(socket.id);
       if (!requesterFriendId || !socketSessions.has(socket.id)) {
         ack?.({ ok: false, error: 'Save your profile before searching for friends.' });
         return;
       }
-      if (!targetFriendId) {
-        ack?.({ ok: false, error: 'Enter a valid friend ID.' });
+      if (
+        !targetFriendId &&
+        !canSearchUsername
+      ) {
+        ack?.({ ok: false, error: 'Enter a valid username or friend ID.' });
         return;
       }
       if (targetFriendId === requesterFriendId) {
-        ack?.({ ok: false, error: 'That is your own friend ID.' });
+        ack?.({ ok: false, error: 'That is your own account.' });
         return;
       }
 
       try {
         const activeSince = new Date(Date.now() - 24 * 60 * 60 * 1000);
-        const target = await SessionModel.findOne(
-          { friendId: targetFriendId, lastActiveAt: { $gte: activeSince } },
-          { friendId: 1, username: 1, lastActiveAt: 1 }
-        )
-          .sort({ lastActiveAt: -1 })
-          .lean();
+        let target = targetFriendId
+          ? await SessionModel.findOne(
+              { friendId: targetFriendId, lastActiveAt: { $gte: activeSince } },
+              { friendId: 1, username: 1, lastActiveAt: 1 }
+            )
+              .sort({ lastActiveAt: -1 })
+              .lean()
+          : null;
+        if (!target && canSearchUsername) {
+          target = await SessionModel.findOne(
+            { username: targetUsername, lastActiveAt: { $gte: activeSince } },
+            { friendId: 1, username: 1, lastActiveAt: 1 }
+          )
+            .collation({ locale: 'en', strength: 2 })
+            .sort({ lastActiveAt: -1 })
+            .lean();
+        }
         if (!target?.friendId) {
-          ack?.({ ok: false, error: 'No active user was found with that ID.' });
+          ack?.({ ok: false, error: 'No active user was found with that username or ID.' });
+          return;
+        }
+        if (target.friendId === requesterFriendId) {
+          ack?.({ ok: false, error: 'That is your own account.' });
           return;
         }
 
@@ -1284,7 +1383,10 @@ async function bootstrap() {
         });
       } catch (err) {
         console.error('[socket] friends:lookup error:', err);
-        ack?.({ ok: false, error: 'Could not search for that friend ID.' });
+        ack?.({
+          ok: false,
+          error: 'Could not search by username or ID.',
+        });
       }
     });
 
