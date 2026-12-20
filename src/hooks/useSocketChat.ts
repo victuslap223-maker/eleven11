@@ -6,6 +6,8 @@ import type {
   ChatMessageItem,
   ChatPhase,
   FriendContact,
+  FriendLookupResult,
+  FriendLookupStatus,
   FriendsState,
   FriendThreadState,
   LiveStats,
@@ -117,6 +119,7 @@ export function useSocketChat() {
   const [friendIdentity] = useState(getOrCreateFriendIdentity);
   const { friendId: initialFriendId, tabId: friendTabId, ownsPrimaryLease } = friendIdentity;
   const friendIdRef = useRef(initialFriendId);
+  const [friendId, setFriendId] = useState(initialFriendId);
   const [connected, setConnected] = useState<boolean>(false);
   const [phase, setPhase] = useState<ChatPhase>('idle');
   const [profile, setProfile] = useState<UserSessionProfile | null>(null);
@@ -232,6 +235,7 @@ export function useSocketChat() {
           if (!timeoutError && ack?.ok && ack.state) {
             if (ack.friendId && ack.friendId !== friendIdRef.current) {
               friendIdRef.current = ack.friendId;
+              setFriendId(ack.friendId);
               try {
                 window.sessionStorage.setItem(FRIEND_ID_KEY, ack.friendId);
               } catch {
@@ -749,6 +753,7 @@ export function useSocketChat() {
               setBlockedUsers(Array.isArray(ack.blockedUsers) ? ack.blockedUsers : []);
               if (ack.session?.friendId && ack.session.friendId !== friendIdRef.current) {
                 friendIdRef.current = ack.session.friendId;
+                setFriendId(ack.session.friendId);
                 try {
                   window.sessionStorage.setItem(FRIEND_ID_KEY, ack.session.friendId);
                 } catch {
@@ -771,7 +776,7 @@ export function useSocketChat() {
   const updateProfile = useCallback(
     (
       input: Omit<UserSessionProfile, 'sessionId'>
-    ): Promise<{ ok: boolean; error?: string }> =>
+    ): Promise<{ ok: boolean; error?: string; suggestions?: string[] }> =>
       new Promise((resolve) => {
         const socket = socketRef.current;
         if (!socket?.connected) {
@@ -784,14 +789,18 @@ export function useSocketChat() {
           input,
           (
             timeoutError: Error | null,
-            ack: { ok?: boolean; error?: string }
+            ack: { ok?: boolean; error?: string; suggestions?: string[] }
           ) => {
             if (timeoutError) {
               resolve({ ok: false, error: 'Saving your profile timed out. Please try again.' });
               return;
             }
             if (!ack?.ok) {
-              resolve({ ok: false, error: ack?.error || 'Could not save your profile.' });
+              resolve({
+                ok: false,
+                error: ack?.error || 'Could not save your profile.',
+                suggestions: ack?.suggestions,
+              });
               return;
             }
 
@@ -936,7 +945,9 @@ export function useSocketChat() {
   );
 
   const sendFriendRequest = useCallback(
-    (): Promise<{ ok: boolean; error?: string }> =>
+    (
+      targetFriendId?: string
+    ): Promise<{ ok: boolean; error?: string; status?: FriendLookupStatus }> =>
       new Promise((resolve) => {
         const socket = socketRef.current;
         if (!socket) {
@@ -945,16 +956,107 @@ export function useSocketChat() {
         }
         socket.timeout(8000).emit(
           'friend:request',
-          {},
-          (timeoutError: Error | null, ack: { ok?: boolean; error?: string }) => {
+          targetFriendId ? { targetFriendId } : {},
+          (
+            timeoutError: Error | null,
+            ack: { ok?: boolean; error?: string; status?: FriendLookupStatus }
+          ) => {
             if (!timeoutError && ack?.ok) {
-              resolve({ ok: true });
+              resolve({ ok: true, status: ack.status });
             } else {
               resolve({
                 ok: false,
                 error: timeoutError
                   ? 'Friend request did not respond. Please try again.'
                   : ack?.error || 'Could not send friend request.',
+              });
+            }
+          }
+        );
+      }),
+    []
+  );
+
+  const registerSession = useCallback(
+    (
+      input: Omit<UserSessionProfile, 'sessionId'>
+    ): Promise<{ ok: boolean; error?: string; suggestions?: string[] }> =>
+      new Promise((resolve) => {
+        const socket = socketRef.current;
+        if (!socket?.connected) {
+          resolve({ ok: false, error: 'Connection is unavailable. Please try again.' });
+          return;
+        }
+        socket.timeout(8000).emit(
+          'session:register',
+          {
+            sessionId: sessionIdRef.current,
+            friendId: friendIdRef.current,
+            ...input,
+          },
+          (
+            timeoutError: Error | null,
+            ack: {
+              ok?: boolean;
+              session?: { friendId?: string };
+              error?: string;
+              suggestions?: string[];
+            }
+          ) => {
+            if (!timeoutError && ack?.ok) {
+              const registeredFriendId = ack.session?.friendId;
+              if (registeredFriendId && registeredFriendId !== friendIdRef.current) {
+                friendIdRef.current = registeredFriendId;
+                setFriendId(registeredFriendId);
+                try {
+                  window.sessionStorage.setItem(FRIEND_ID_KEY, registeredFriendId);
+                } catch {
+                  // Ignore storage write errors
+                }
+              }
+              resolve({ ok: true });
+            } else {
+              resolve({
+                ok: false,
+                error: timeoutError
+                  ? 'Profile registration did not respond. Please try again.'
+                  : ack?.error || 'Could not save your profile.',
+                suggestions: ack?.suggestions,
+              });
+            }
+          }
+        );
+      }),
+    []
+  );
+
+  const lookupFriend = useCallback(
+    (targetFriendId: string): Promise<{
+      ok: boolean;
+      error?: string;
+      result?: FriendLookupResult;
+    }> =>
+      new Promise((resolve) => {
+        const socket = socketRef.current;
+        if (!socket) {
+          resolve({ ok: false, error: 'Connection is unavailable.' });
+          return;
+        }
+        socket.timeout(8000).emit(
+          'friends:lookup',
+          { targetFriendId },
+          (
+            timeoutError: Error | null,
+            ack: { ok?: boolean; error?: string; result?: FriendLookupResult }
+          ) => {
+            if (!timeoutError && ack?.ok && ack.result) {
+              resolve({ ok: true, result: ack.result });
+            } else {
+              resolve({
+                ok: false,
+                error: timeoutError
+                  ? 'ID search did not respond. Please try again.'
+                  : ack?.error || 'Could not find that ID.',
               });
             }
           }
@@ -1391,6 +1493,7 @@ export function useSocketChat() {
 
   return {
     sessionId,
+    friendId,
     connected,
     phase,
     profile,
@@ -1416,6 +1519,8 @@ export function useSocketChat() {
     blockedUsers,
     unblockUser,
     startSearching,
+    registerSession,
+    lookupFriend,
     updateProfile,
     resumeSession,
     cancelSearching,

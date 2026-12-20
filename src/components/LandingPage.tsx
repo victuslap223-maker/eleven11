@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Dices, Moon, Plus, Sun, Users, X } from 'lucide-react';
+import { Moon, Sun, Users, X } from 'lucide-react';
 import {
-  generateRandomAlias,
-  sanitizeInterestTag,
+  suggestUsernameVariants,
   validateProfileInput,
   type GenderOption,
 } from '../shared/chatLogic';
@@ -20,7 +19,7 @@ interface LandingPageProps {
   onStartChat: (
     profile: Omit<UserSessionProfile, 'sessionId'>,
     destination: 'match' | 'friends'
-  ) => Promise<{ ok: boolean; error?: string }>;
+  ) => Promise<{ ok: boolean; error?: string; suggestions?: string[] }>;
   friendsState: FriendsState;
   unreadFriendCounts: Record<string, number>;
   activeSection: AppSection;
@@ -29,17 +28,6 @@ interface LandingPageProps {
   onRespondToFriendRequest: (requestId: string, accept: boolean) => Promise<{ ok: boolean; error?: string }>;
   friendsHubNode: ReactNode;
 }
-
-const SUGGESTED_INTERESTS = [
-  'music',
-  'gaming',
-  'coding',
-  'movies',
-  'books',
-  'travel',
-  'art',
-  'late night',
-];
 
 const GENDER_OPTIONS: Array<{ value: GenderOption; label: string }> = [
   { value: 'unspecified', label: 'Hidden' },
@@ -61,22 +49,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const termsDialogRef = useRef<HTMLDialogElement | null>(null);
   const termsCheckboxRef = useRef<HTMLInputElement | null>(null);
 
-  const [username, setUsername] = useState(
-    () => initialProfile?.username || generateRandomAlias()
-  );
+  const [username, setUsername] = useState(() => initialProfile?.username || '');
   const [age, setAge] = useState(() => initialProfile?.age?.toString() || '');
   const [gender, setGender] = useState<GenderOption>(
     initialProfile?.gender || 'unspecified'
   );
-  const [interests, setInterests] = useState<string[]>(initialProfile?.interests || []);
-  const [interestInput, setInterestInput] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [nameSuggestions, setNameSuggestions] = useState<string[]>([]);
   const [showEntryForm, setShowEntryForm] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [submittingTarget, setSubmittingTarget] = useState<'match' | 'friends' | null>(
     null
   );
+  const displayedNameSuggestions =
+    nameSuggestions.length > 0 ? nameSuggestions : suggestUsernameVariants(username);
   useEffect(() => {
     if (!showEntryForm) return;
     const dialog = entryDialogRef.current;
@@ -115,18 +102,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     setFormError(null);
   };
 
-  const handleAddInterest = (raw: string) => {
-    const cleaned = sanitizeInterestTag(raw);
-    if (!cleaned) return;
-    setInterests((prev) => {
-      if (prev.includes(cleaned) || prev.length >= 8) return prev;
-      return [...prev, cleaned];
-    });
-    setInterestInput('');
-  };
-
   const submitEntry = async (destination: 'match' | 'friends') => {
     setFormError(null);
+    setNameSuggestions([]);
     if (!acceptedTerms) {
       setFormError('Please agree to the Terms & Community Guidelines before continuing.');
       termsCheckboxRef.current?.focus();
@@ -137,7 +115,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       username,
       age: age.trim() ? Number(age) : null,
       gender,
-      interests,
+      interests: [],
     });
     if (!check.ok) {
       setFormError(check.error);
@@ -150,6 +128,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     setSubmittingTarget(null);
     if (!res.ok) {
       setFormError(res.error || 'Could not enter 11:11 right now.');
+      setNameSuggestions(res.suggestions || []);
     }
   };
 
@@ -281,42 +260,55 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   className="mt-4 space-y-4 sm:mt-6 sm:space-y-5"
                   noValidate
                 >
-                  {/* Alias */}
+                  {/* Name */}
                   <div>
                     <label
                       htmlFor="username-input"
                       className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
                     >
-                      Your Alias
+                      Your name
                     </label>
-                    <div className="relative mt-2">
-                      <input
-                        ref={usernameInputRef}
-                        id="username-input"
-                        name="username"
-                        type="text"
-                        required
-                        maxLength={24}
-                        value={username}
-                        onChange={(e) => {
-                          setUsername(e.target.value);
-                          if (formError) setFormError(null);
-                        }}
-                        placeholder="e.g. LunarEcho11"
-                        className="w-full min-h-[48px] rounded-xl border border-zinc-200 bg-zinc-50/70 pl-4 pr-28 py-2.5 text-sm font-medium text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-black dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-600 transition-colors"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setUsername(generateRandomAlias());
-                          setFormError(null);
-                        }}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-black dark:text-zinc-200 dark:hover:border-orange-500/60 transition-colors cursor-pointer"
-                      >
-                        <Dices className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Shuffle</span>
-                      </button>
-                    </div>
+                    <input
+                      ref={usernameInputRef}
+                      id="username-input"
+                      name="username"
+                      type="text"
+                      required
+                      maxLength={24}
+                      value={username}
+                      onChange={(e) => {
+                        setUsername(e.target.value);
+                        setNameSuggestions([]);
+                        if (formError) setFormError(null);
+                      }}
+                      placeholder="e.g. John"
+                      className="mt-2 w-full min-h-[48px] rounded-xl border border-zinc-200 bg-zinc-50/70 px-4 py-2.5 text-sm font-medium text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-black dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-600 transition-colors"
+                    />
+                    {displayedNameSuggestions.length > 0 && (
+                      <div className="mt-2">
+                        <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                          {nameSuggestions.length > 0
+                            ? 'That name is taken. Try one of these:'
+                            : 'Suggestions based on your name:'}
+                        </p>
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {displayedNameSuggestions.map((suggestion) => (
+                            <button
+                              key={suggestion}
+                              type="button"
+                              onClick={() => {
+                                setUsername(suggestion);
+                                setNameSuggestions([]);
+                                setFormError(null);
+                              }}
+                              className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:border-orange-400 dark:border-zinc-700 dark:bg-black dark:text-zinc-200 cursor-pointer"
+                            >
+                              {suggestion}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Age */}
@@ -325,13 +317,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       htmlFor="age-input"
                       className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
                     >
-                      Age <span className="font-normal normal-case">(optional)</span>
+                      Age <span className="font-normal normal-case">(18+ required)</span>
                     </label>
                     <input
                       id="age-input"
                       name="age"
                       type="number"
-                      min={13}
+                      required
+                      min={18}
                       max={120}
                       step={1}
                       inputMode="numeric"
@@ -340,11 +333,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         setAge(e.target.value);
                         if (formError) setFormError(null);
                       }}
-                      placeholder="13–120"
+                      placeholder="Enter age 18+"
                       className="mt-2 w-full min-h-[42px] rounded-xl border border-zinc-200 bg-zinc-50/70 px-3.5 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-black dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-600 transition-colors"
                     />
                     <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                      Shared with matches when entered.
+                      Your age is shared with matches.
                     </p>
                   </div>
 
@@ -363,92 +356,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                             onClick={() => setGender(opt.value)}
                             aria-pressed={active}
                             className={`min-h-[38px] rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                              active
-                                ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
-                                : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-300 dark:border-zinc-800 dark:bg-black dark:text-zinc-300 dark:hover:border-zinc-700'
+                              active && opt.value === 'female'
+                                ? 'border-pink-600 bg-pink-600 text-white dark:border-pink-500 dark:bg-pink-500'
+                                : active && opt.value === 'male'
+                                  ? 'border-blue-600 bg-blue-600 text-white dark:border-blue-500 dark:bg-blue-500'
+                                  : active
+                                    ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
+                                    : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-300 dark:border-zinc-800 dark:bg-black dark:text-zinc-300 dark:hover:border-zinc-700'
                             }`}
                           >
                             {opt.label}
                           </button>
                         );
                       })}
-                    </div>
-                  </div>
-
-                  {/* Interests */}
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <label
-                        htmlFor="interest-input"
-                        className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
-                      >
-                        Topics <span className="font-normal normal-case">(optional)</span>
-                      </label>
-                      <span className="font-mono text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
-                        {interests.length}/8
-                      </span>
-                    </div>
-
-                    <div className="mt-2 flex gap-2">
-                      <input
-                        id="interest-input"
-                        type="text"
-                        maxLength={24}
-                        value={interestInput}
-                        onChange={(e) => setInterestInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleAddInterest(interestInput);
-                          }
-                        }}
-                        placeholder="Add topic (e.g. music)"
-                        className="flex-1 min-h-[42px] rounded-xl border border-zinc-200 bg-zinc-50/70 px-3.5 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-black dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-600 transition-colors"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleAddInterest(interestInput)}
-                        disabled={!interestInput.trim() || interests.length >= 8}
-                        aria-label="Add interest"
-                        className="inline-flex min-h-[42px] items-center gap-1 rounded-xl border border-zinc-200 bg-zinc-100 px-3.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-200 disabled:opacity-40 dark:border-zinc-800 dark:bg-black dark:text-zinc-200 dark:hover:border-orange-500/60 cursor-pointer"
-                      >
-                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Add</span>
-                      </button>
-                    </div>
-
-                    {interests.length > 0 && (
-                      <div className="mt-2.5 flex flex-wrap gap-1.5">
-                        {interests.map((tag) => (
-                          <button
-                            key={tag}
-                            type="button"
-                            onClick={() =>
-                              setInterests((prev) => prev.filter((item) => item !== tag))
-                            }
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-zinc-700 dark:bg-black dark:text-zinc-100 dark:hover:bg-orange-950/50 cursor-pointer animate-elevn-fade-up"
-                          >
-                            <span>{tag}</span>
-                            <X className="h-3 w-3" aria-hidden="true" />
-                          </button>
-                        ))}
-                      </div>
-                    )}
-
-                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                      {SUGGESTED_INTERESTS.filter((t) => !interests.includes(t)).map(
-                        (topic) => (
-                          <button
-                            key={topic}
-                            type="button"
-                            onClick={() => handleAddInterest(topic)}
-                            disabled={interests.length >= 8}
-                            className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600 hover:border-zinc-400 hover:text-zinc-900 disabled:opacity-40 dark:border-zinc-800 dark:bg-black dark:text-zinc-400 dark:hover:border-zinc-600 dark:hover:text-zinc-100 transition-colors cursor-pointer"
-                          >
-                            + {topic}
-                          </button>
-                        )
-                      )}
                     </div>
                   </div>
 
@@ -502,8 +422,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     >
                       <span>
                         {submittingTarget === 'match'
-                          ? 'Entering queue...'
-                          : 'Enter & Start Matching'}
+                          ? 'Saving profile...'
+                          : 'Save profile & continue'}
                       </span>
                     </button>
 
@@ -517,7 +437,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       <span>
                         {submittingTarget === 'friends'
                           ? 'Opening Friends...'
-                          : `Enter to Friends${friendsState.friends.length > 0 ? ` (${friendsState.friends.length})` : ''}`}
+                          : `Save profile & open Friends${friendsState.friends.length > 0 ? ` (${friendsState.friends.length})` : ''}`}
                       </span>
                       {friendsState.incomingRequests.length > 0 && (
                         <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-600 px-1 font-mono text-[10px] font-bold text-white">

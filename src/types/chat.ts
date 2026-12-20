@@ -33,6 +33,13 @@ export interface FriendRequestSummary extends FriendContact {
   requestId: string;
 }
 
+export type FriendLookupStatus = 'none' | 'incoming' | 'outgoing' | 'accepted';
+
+export interface FriendLookupResult {
+  friend: FriendContact;
+  status: FriendLookupStatus;
+}
+
 export interface FriendsState {
   friends: FriendContact[];
   incomingRequests: FriendRequestSummary[];

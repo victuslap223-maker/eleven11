@@ -5,7 +5,7 @@ import { LandingPage } from './components/LandingPage';
 import type { AppSection } from './components/Navbar';
 import { useSocketChat } from './hooks/useSocketChat';
 import { useTheme } from './hooks/useTheme';
-import { generateRandomAlias, validateProfileInput } from './shared/chatLogic';
+import { validateProfileInput } from './shared/chatLogic';
 import type { UserSessionProfile } from './types/chat';
 
 const PROFILE_STORAGE_KEY = 'drift99_profile';
@@ -59,7 +59,6 @@ export default function App() {
   const [restoredFromRefresh, setRestoredFromRefresh] = useState(
     initialSession.inWorkspace
   );
-  const autostartTriggeredRef = useRef(false);
   const resumeAttemptedRef = useRef(false);
 
   useEffect(() => {
@@ -139,32 +138,11 @@ export default function App() {
     });
   }, [chat.connected, chat.resumeSession, restoredFromRefresh, savedDraftProfile]);
 
-  useEffect(() => {
-    if (autostartTriggeredRef.current || !chat.connected) return;
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('autostart') === '1') {
-      autostartTriggeredRef.current = true;
-      const autoProfile: Omit<UserSessionProfile, 'sessionId'> = {
-        username: generateRandomAlias(),
-        age: null,
-        gender: 'unspecified',
-        interests: [],
-      };
-      saveWorkspaceSession(autoProfile, true);
-      setSavedDraftProfile(autoProfile);
-      setInWorkspace(true);
-      setActiveSection('match');
-      setRestoredFromRefresh(false);
-      void chat.startSearching(autoProfile);
-    }
-  }, [chat]);
-
   const handleStartChat = async (
     input: Omit<UserSessionProfile, 'sessionId'>,
     destination: 'match' | 'friends' = 'match'
   ) => {
-    const result =
-      destination === 'friends' ? { ok: true } : await chat.startSearching(input);
+    const result = await chat.registerSession(input);
     if (!result.ok) return result;
 
     saveWorkspaceSession(input, true);
@@ -259,6 +237,7 @@ export default function App() {
         incognitoChangedByPartner={chat.incognitoChangedByPartner}
         friendsState={chat.friendsState}
         friendsStateLoaded={chat.friendsStateLoaded}
+        friendId={chat.friendId}
         partnerFriendStatus={chat.partnerFriendStatus}
         partnerFriendRequestId={chat.partnerFriendRequestId}
         activeSection={activeSection}
@@ -284,6 +263,7 @@ export default function App() {
         onToggleIncognito={chat.setIncognitoMode}
         onSendFriendRequest={chat.sendFriendRequest}
         onRespondToFriendRequest={chat.respondToFriendRequest}
+        onLookupFriend={chat.lookupFriend}
         onViewImage={chat.viewImageOnce}
         onTyping={chat.notifyTyping}
         onNextStranger={() => void handleSearchAgain()}

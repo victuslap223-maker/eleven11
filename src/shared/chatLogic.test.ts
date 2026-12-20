@@ -13,6 +13,7 @@ import {
   getFriendPairKey,
   getFriendRoomId,
   resolveTabFriendId,
+  suggestUsernameVariants,
   type QueuedSeeker,
   type StorageLike,
 } from './chatLogic';
@@ -43,12 +44,12 @@ test('validateProfileInput accepts valid profile and normalizes interests', () =
   }
 });
 
-test('validateProfileInput allows an unset age and rejects invalid ages', () => {
+test('validateProfileInput requires users to be at least 18 years old', () => {
   const unsetAge = validateProfileInput({ username: 'Alex' });
-  assert.equal(unsetAge.ok, true);
-  if (unsetAge.ok) assert.equal(unsetAge.data.age, null);
-
-  assert.equal(validateProfileInput({ username: 'Alex', age: 12 }).ok, false);
+  assert.equal(unsetAge.ok, false);
+  assert.equal(validateProfileInput({ username: 'Alex', age: 17 }).ok, false);
+  assert.equal(validateProfileInput({ username: 'Alex', age: '17b' }).ok, false);
+  assert.equal(validateProfileInput({ username: 'Alex', age: 18 }).ok, true);
   assert.equal(validateProfileInput({ username: 'Alex', age: 24.5 }).ok, false);
 });
 
@@ -58,6 +59,20 @@ test('validateProfileInput rejects short or unsafe usernames', () => {
 
   const scriptRes = validateProfileInput({ username: '<script>alert(1)</script>' });
   assert.equal(scriptRes.ok, false);
+});
+
+test('suggestUsernameVariants offers clickable variants of the entered name', () => {
+  assert.deepEqual(suggestUsernameVariants('Anjali'), [
+    'Anjali01',
+    'Anjali02',
+    'Anjali03',
+  ]);
+  assert.deepEqual(suggestUsernameVariants('John38'), [
+    'John01',
+    'John02',
+    'John03',
+  ]);
+  assert.deepEqual(suggestUsernameVariants('J'), []);
 });
 
 test('normalizeInterests caps tags at 8 and deduplicates', () => {

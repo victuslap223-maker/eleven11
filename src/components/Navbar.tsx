@@ -3,7 +3,7 @@ import { Moon, Sun, Users } from 'lucide-react';
 import type { ThemeMode } from '../hooks/useTheme';
 import { ElevnMark } from './ElevnMark';
 
-export type AppSection = 'match' | 'friends';
+export type AppSection = 'match' | 'friends' | 'search';
 
 interface NavbarProps {
   onlineCount: number;

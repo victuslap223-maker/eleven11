@@ -9,6 +9,7 @@ import {
   Menu,
   Moon,
   RefreshCw,
+  Search,
   ShieldAlert,
   SkipForward,
   Sun,
@@ -21,6 +22,8 @@ import {
 import type {
   ChatMessageItem,
   ChatPhase,
+  FriendLookupResult,
+  FriendLookupStatus,
   FriendsState,
   FriendThreadState,
   LiveStats,
@@ -32,6 +35,7 @@ import type {
 } from '../types/chat';
 import type { ThemeMode } from '../hooks/useTheme';
 import { ElevnMark } from './ElevnMark';
+import { FriendSearchPage } from './FriendSearchPage';
 import { FriendsHub } from './FriendsHub';
 import { FriendsPanel } from './FriendsPanel';
 import { MessageComposer } from './MessageComposer';
@@ -57,6 +61,7 @@ interface ChatWorkspaceProps {
   incognitoChangedByPartner: boolean;
   friendsState: FriendsState;
   friendsStateLoaded: boolean;
+  friendId: string;
   partnerFriendStatus: PartnerFriendStatus;
   partnerFriendRequestId: string | null;
   activeSection: AppSection;
@@ -86,7 +91,16 @@ interface ChatWorkspaceProps {
     content: string
   ) => Promise<{ ok: boolean; error?: string }>;
   onToggleIncognito: (enabled: boolean) => Promise<{ ok: boolean; error?: string }>;
-  onSendFriendRequest: () => Promise<{ ok: boolean; error?: string }>;
+  onSendFriendRequest: (friendId?: string) => Promise<{
+    ok: boolean;
+    error?: string;
+    status?: FriendLookupStatus;
+  }>;
+  onLookupFriend: (friendId: string) => Promise<{
+    ok: boolean;
+    error?: string;
+    result?: FriendLookupResult;
+  }>;
   onRespondToFriendRequest: (
     requestId: string,
     accept: boolean
@@ -120,6 +134,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
   incognitoChangedByPartner,
   friendsState,
   friendsStateLoaded,
+  friendId,
   partnerFriendStatus,
   partnerFriendRequestId,
   activeSection,
@@ -144,6 +159,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
   onSendMedia,
   onToggleIncognito,
   onSendFriendRequest,
+  onLookupFriend,
   onRespondToFriendRequest,
   onViewImage,
   onTyping,
@@ -583,6 +599,19 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
               </span>
             )}
           </button>
+          <button
+            type="button"
+            onClick={() => onSelectSection('search')}
+            aria-label="Find friends by ID"
+            className={`inline-flex min-h-9 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-all cursor-pointer sm:min-h-[32px] sm:gap-1.5 sm:px-3 sm:text-xs ${
+              activeSection === 'search'
+                ? 'bg-white text-zinc-950 shadow-2xs dark:bg-orange-500 dark:text-white'
+                : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+            }`}
+          >
+            <Search className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Find ID</span>
+          </button>
         </nav>
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-2.5">
@@ -698,6 +727,12 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
               onGoToMatch={() => onSelectSection('match')}
             />
           </main>
+        ) : activeSection === 'search' ? (
+          <FriendSearchPage
+            friendId={friendId}
+            onLookupFriend={onLookupFriend}
+            onSendFriendRequest={onSendFriendRequest}
+          />
         ) : (
           <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-[#fffaf1] dark:bg-black">
             {/* Partner & Action Toolbar */}
@@ -923,7 +958,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
                     className="mt-6 inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-zinc-900 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white cursor-pointer"
                   >
                     <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                    <span>Search again</span>
+                    <span>{phase === 'idle' ? 'Start search' : 'Search again'}</span>
                   </button>
                   {phase === 'ended' && partnerFriendStatus === 'accepted' && (
                     <button

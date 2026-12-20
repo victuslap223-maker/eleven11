@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Dices, Plus, UserCog, X } from 'lucide-react';
+import { UserCog, X } from 'lucide-react';
 import {
-  generateRandomAlias,
-  sanitizeInterestTag,
+  suggestUsernameVariants,
   validateProfileInput,
   type GenderOption,
 } from '../shared/chatLogic';
@@ -16,7 +15,7 @@ interface ProfileModalProps {
   onUnblock: (sessionId: string) => Promise<{ ok: boolean; error?: string }>;
   onSave: (
     profile: Omit<UserSessionProfile, 'sessionId'>
-  ) => Promise<{ ok: boolean; error?: string }>;
+  ) => Promise<{ ok: boolean; error?: string; suggestions?: string[] }>;
 }
 
 const GENDER_OPTIONS: Array<{ value: GenderOption; label: string }> = [
@@ -37,21 +36,21 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const [username, setUsername] = useState(initialProfile.username);
   const [age, setAge] = useState(initialProfile.age?.toString() || '');
   const [gender, setGender] = useState<GenderOption>(initialProfile.gender);
-  const [interests, setInterests] = useState<string[]>(initialProfile.interests);
-  const [interestInput, setInterestInput] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [nameSuggestions, setNameSuggestions] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [unblockingSessionId, setUnblockingSessionId] = useState<string | null>(null);
   const [unblockError, setUnblockError] = useState<string | null>(null);
+  const displayedNameSuggestions =
+    nameSuggestions.length > 0 ? nameSuggestions : suggestUsernameVariants(username);
 
   useEffect(() => {
     if (!isOpen) return;
     setUsername(initialProfile.username);
     setAge(initialProfile.age?.toString() || '');
     setGender(initialProfile.gender);
-    setInterests(initialProfile.interests);
-    setInterestInput('');
     setError(null);
+    setNameSuggestions([]);
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -62,23 +61,13 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleAddInterest = (raw: string) => {
-    const cleaned = sanitizeInterestTag(raw);
-    if (!cleaned) return;
-    setInterests((prev) => {
-      if (prev.includes(cleaned) || prev.length >= 8) return prev;
-      return [...prev, cleaned];
-    });
-    setInterestInput('');
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const check = validateProfileInput({
       username,
       age: age.trim() ? Number(age) : null,
       gender,
-      interests,
+      interests: [],
     });
     if (!check.ok) {
       setError(check.error);
@@ -90,6 +79,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     setSaving(false);
     if (!result.ok) {
       setError(result.error || 'Could not save your profile.');
+      setNameSuggestions(result.suggestions || []);
       return;
     }
     onClose();
@@ -128,7 +118,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 Edit your profile
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Changes apply to your next match. Age is optional and shown when set.
+                Use a unique name. You must be at least 18 years old.
               </p>
             </div>
           </div>
@@ -149,31 +139,47 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 htmlFor="modal-username-input"
                 className="text-xs font-medium text-zinc-700 dark:text-zinc-300"
               >
-                Alias
+                Your name
               </label>
-              <button
-                type="button"
-                onClick={() => {
-                  setUsername(generateRandomAlias());
-                  setError(null);
-                }}
-                className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400 cursor-pointer"
-              >
-                <Dices className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Randomize</span>
-              </button>
             </div>
             <input
               id="modal-username-input"
               type="text"
               maxLength={24}
               value={username}
+              placeholder="e.g. John"
               onChange={(e) => {
                 setUsername(e.target.value);
+                setNameSuggestions([]);
                 if (error) setError(null);
               }}
               className="mt-1.5 w-full min-h-[42px] rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-sm text-zinc-900 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-black dark:text-zinc-100 dark:focus:border-zinc-600"
             />
+            {displayedNameSuggestions.length > 0 && (
+              <div className="mt-2">
+                <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                  {nameSuggestions.length > 0
+                    ? 'That name is taken. Try one of these:'
+                    : 'Suggestions based on your name:'}
+                </p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {displayedNameSuggestions.map((suggestion) => (
+                    <button
+                      key={suggestion}
+                      type="button"
+                      onClick={() => {
+                        setUsername(suggestion);
+                        setNameSuggestions([]);
+                        setError(null);
+                      }}
+                      className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:border-orange-400 dark:border-zinc-700 dark:bg-black dark:text-zinc-200 cursor-pointer"
+                    >
+                      {suggestion}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <div>
@@ -181,12 +187,13 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               htmlFor="modal-age-input"
               className="text-xs font-medium text-zinc-700 dark:text-zinc-300"
             >
-              Age (optional)
+              Age (18+ required)
             </label>
             <input
               id="modal-age-input"
               type="number"
-              min={13}
+              required
+              min={18}
               max={120}
               step={1}
               inputMode="numeric"
@@ -195,7 +202,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 setAge(e.target.value);
                 if (error) setError(null);
               }}
-              placeholder="13–120"
+              placeholder="Enter age 18+"
               className="mt-1.5 w-full min-h-[42px] rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-sm text-zinc-900 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-black dark:text-zinc-100 dark:focus:border-zinc-600"
             />
           </div>
@@ -213,9 +220,13 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     type="button"
                     onClick={() => setGender(opt.value)}
                     className={`min-h-[36px] rounded-xl border px-2 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                      active
-                        ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
-                        : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-300 dark:border-zinc-800 dark:bg-black dark:text-zinc-300'
+                      active && opt.value === 'female'
+                        ? 'border-pink-600 bg-pink-600 text-white dark:border-pink-500 dark:bg-pink-500'
+                        : active && opt.value === 'male'
+                          ? 'border-blue-600 bg-blue-600 text-white dark:border-blue-500 dark:bg-blue-500'
+                          : active
+                            ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
+                            : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-300 dark:border-zinc-800 dark:bg-black dark:text-zinc-300'
                     }`}
                   >
                     {opt.label}
@@ -223,60 +234,6 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 );
               })}
             </div>
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between">
-              <label
-                htmlFor="modal-interest-input"
-                className="text-xs font-medium text-zinc-700 dark:text-zinc-300"
-              >
-                Interests ({interests.length}/8)
-              </label>
-            </div>
-            <div className="mt-1.5 flex gap-2">
-              <input
-                id="modal-interest-input"
-                type="text"
-                maxLength={24}
-                value={interestInput}
-                onChange={(e) => setInterestInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleAddInterest(interestInput);
-                  }
-                }}
-                placeholder="Add topic..."
-                className="flex-1 min-h-[40px] rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-sm text-zinc-900 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-black dark:text-zinc-100"
-              />
-              <button
-                type="button"
-                onClick={() => handleAddInterest(interestInput)}
-                disabled={!interestInput.trim() || interests.length >= 8}
-                className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-zinc-200 bg-zinc-100 px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-200 disabled:opacity-40 dark:border-zinc-800 dark:bg-black dark:text-zinc-200 cursor-pointer"
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                Add
-              </button>
-            </div>
-            {interests.length > 0 && (
-              <div className="mt-2.5 flex flex-wrap gap-1.5">
-                {interests.map((tag) => (
-                  <button
-                    key={tag}
-                    type="button"
-                    onClick={() =>
-                      setInterests((prev) => prev.filter((item) => item !== tag))
-                    }
-                    className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-zinc-700 dark:bg-black dark:text-zinc-100 cursor-pointer"
-                  >
-                    <span>{tag}</span>
-                    <X className="h-3 w-3" aria-hidden="true" />
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
 
           {error && (

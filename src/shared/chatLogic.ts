@@ -43,6 +43,18 @@ export const USERNAME_MIN_LEN = 2;
 export const USERNAME_MAX_LEN = 24;
 export const MESSAGE_MAX_LEN = 1000;
 export const IMAGE_MAX_BYTES = 1_000_000;
+
+export function suggestUsernameVariants(username: string): string[] {
+  const cleaned = username
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/[^a-zA-Z0-9 _-]/g, '');
+  const baseName = cleaned.replace(/[0-9_-]+$/, '') || cleaned;
+  if (baseName.length < USERNAME_MIN_LEN) return [];
+
+  const prefix = baseName.slice(0, USERNAME_MAX_LEN - 2);
+  return [1, 2, 3].map((suffix) => `${prefix}${String(suffix).padStart(2, '0')}`);
+}
 export const VOICE_NOTE_MAX_BYTES = 500_000;
 export const MAX_INTERESTS = 8;
 export const INTEREST_MAX_LEN = 24;
@@ -247,43 +259,6 @@ const ALLOWED_REPORT_REASONS = new Set<ReportReason>([
   'other',
 ]);
 
-const ADJECTIVES = [
-  'Quiet',
-  'Amber',
-  'Cobalt',
-  'Silver',
-  'Boreal',
-  'Coastal',
-  'Lunar',
-  'Distant',
-  'Vivid',
-  'Calm',
-  'Nordic',
-  'Velvet',
-];
-
-const NOUNS = [
-  'Finch',
-  'Comet',
-  'Harbor',
-  'Drift',
-  'Lantern',
-  'Cedar',
-  'Echo',
-  'Horizon',
-  'River',
-  'Sparrow',
-  'Signal',
-  'Compass',
-];
-
-export function generateRandomAlias(): string {
-  const adj = ADJECTIVES[Math.floor(Math.random() * ADJECTIVES.length)];
-  const noun = NOUNS[Math.floor(Math.random() * NOUNS.length)];
-  const num = Math.floor(10 + Math.random() * 89);
-  return `${adj}${noun}${num}`;
-}
-
 /**
  * Strips invisible control characters and collapses abnormal whitespace.
  */
@@ -358,18 +333,15 @@ export function validateProfileInput(
     };
   }
 
-  let age: number | null = null;
-  if (record.age !== undefined && record.age !== null && record.age !== '') {
-    if (
-      typeof record.age !== 'number' ||
-      !Number.isInteger(record.age) ||
-      record.age < 13 ||
-      record.age > 120
-    ) {
-      return { ok: false, error: 'Age must be a whole number between 13 and 120.' };
-    }
-    age = record.age;
+  if (
+    typeof record.age !== 'number' ||
+    !Number.isInteger(record.age) ||
+    record.age < 18 ||
+    record.age > 120
+  ) {
+    return { ok: false, error: 'You must be at least 18 years old to use chat.' };
   }
+  const age = record.age;
 
   const gender: GenderOption =
     typeof record.gender === 'string' && ALLOWED_GENDERS.has(record.gender as GenderOption)

@@ -19,7 +19,7 @@ const SessionSchema = new Schema<ISession>(
     sessionId: { type: String, required: true, unique: true, index: true },
     friendId: { type: String, index: true },
     username: { type: String, required: true, minlength: 2, maxlength: 24 },
-    age: { type: Number, default: null, min: 13, max: 120 },
+    age: { type: Number, default: null, min: 18, max: 120 },
     gender: {
       type: String,
       enum: ['unspecified', 'male', 'female', 'non-binary'],
@@ -63,7 +63,7 @@ const ChatRoomSchema = new Schema<IChatRoom>(
       {
         sessionId: { type: String, required: true },
         username: { type: String, required: true },
-        age: { type: Number, default: null, min: 13, max: 120 },
+        age: { type: Number, default: null, min: 18, max: 120 },
         gender: { type: String, default: 'unspecified' },
         interests: { type: [String], default: [] },
       },

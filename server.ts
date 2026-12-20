@@ -21,6 +21,7 @@ import {
 import {
   MESSAGE_TTL_SECONDS,
   SessionSpamGuard,
+  USERNAME_MAX_LEN,
   findBestMatch,
   getFriendPairKey,
   getFriendRoomId,
@@ -201,6 +202,7 @@ async function bootstrap() {
   const socketSessions = new Map<string, SocketSessionInfo>(); // socketId -> profile
   const socketClientSessionIds = new Map<string, string>(); // socketId -> client sessionId
   const sessionToSocket = new Map<string, string>(); // sessionId -> socketId
+  const usernameClaims = new Map<string, string>(); // normalized username -> socketId
   const socketFriendIds = new Map<string, string>();
   const friendIdToSockets = new Map<string, Set<string>>();
   const friendUsernames = new Map<string, string>();
@@ -363,6 +365,72 @@ async function bootstrap() {
       };
     }
     return { ok: true, type, content: validatedAttachment.content };
+  }
+
+  function normalizeUsername(username: string): string {
+    return username.trim().toLowerCase();
+  }
+
+  function releaseUsernameClaim(socketId: string, username: string): void {
+    const key = normalizeUsername(username);
+    if (usernameClaims.get(key) === socketId) {
+      usernameClaims.delete(key);
+    }
+  }
+
+  async function isUsernameUnavailable(
+    username: string,
+    sessionId?: string,
+    socketId?: string
+  ): Promise<boolean> {
+    const key = normalizeUsername(username);
+    const claimOwner = usernameClaims.get(key);
+    if (claimOwner && claimOwner !== socketId) {
+      const ownerSessionId = socketSessions.get(claimOwner)?.sessionId;
+      if (!sessionId || ownerSessionId !== sessionId) return true;
+    }
+
+    for (const [otherSocketId, otherSession] of socketSessions) {
+      if (
+        otherSocketId !== socketId &&
+        otherSession.sessionId !== sessionId &&
+        normalizeUsername(otherSession.username) === key
+      ) {
+        return true;
+      }
+    }
+
+    const escapedName = username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const existing = await SessionModel.findOne(
+      {
+        username: { $regex: `^${escapedName}$`, $options: 'i' },
+        lastActiveAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+        ...(sessionId ? { sessionId: { $ne: sessionId } } : {}),
+      },
+      { sessionId: 1 }
+    )
+      .lean();
+    return Boolean(existing);
+  }
+
+  async function suggestAvailableUsernames(
+    username: string,
+    sessionId: string,
+    socketId: string
+  ): Promise<string[]> {
+    const baseName = username.replace(/[0-9_-]+$/, '') || username;
+    const prefix = baseName.slice(0, USERNAME_MAX_LEN - 2);
+    const suggestions: string[] = [];
+    for (let suffix = 1; suffix <= 30 && suggestions.length < 3; suffix += 1) {
+      const candidate = `${prefix}${String(suffix).padStart(2, '0')}`;
+      if (
+        normalizeUsername(candidate) !== normalizeUsername(username) &&
+        !(await isUsernameUnavailable(candidate, sessionId, socketId))
+      ) {
+        suggestions.push(candidate);
+      }
+    }
+    return suggestions;
   }
 
   async function getFriendsState(friendId: string): Promise<FriendsState> {
@@ -757,7 +825,10 @@ async function bootstrap() {
     broadcastLiveStats();
 
     socket.on('session:register', async (payload: unknown, ack?: (res: unknown) => void) => {
+      let previousSession: SocketSessionInfo | undefined;
+      let claimedUsername = '';
       try {
+        previousSession = socketSessions.get(socket.id);
         const rec = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {};
         const validated = validateProfileInput(rec);
         if (!validated.ok) {
@@ -769,10 +840,63 @@ async function bootstrap() {
           typeof rec.sessionId === 'string' && /^[a-zA-Z0-9-]{12,64}$/.test(rec.sessionId)
             ? rec.sessionId
             : crypto.randomUUID();
-        const friendId =
+        const requestedFriendId =
           typeof rec.friendId === 'string' && FRIEND_ID_PATTERN.test(rec.friendId)
             ? rec.friendId
             : crypto.randomUUID();
+        const friendId = resolveUniqueFriendId(
+          socket.id,
+          requestedFriendId,
+          requestedSessionId
+        );
+        const username = validated.data.username;
+        const usernameKey = normalizeUsername(username);
+        const claimOwner = usernameClaims.get(usernameKey);
+        const claimOwnerSessionId = claimOwner
+          ? socketSessions.get(claimOwner)?.sessionId
+          : undefined;
+        if (
+          claimOwner &&
+          claimOwner !== socket.id &&
+          claimOwnerSessionId !== requestedSessionId
+        ) {
+          ack?.({
+            ok: false,
+            error: 'That name is not available. Please try a different name.',
+            suggestions: await suggestAvailableUsernames(
+              username,
+              requestedSessionId,
+              socket.id
+            ),
+          });
+          return;
+        }
+        usernameClaims.set(usernameKey, socket.id);
+        claimedUsername = usernameKey;
+        if (
+          await isUsernameUnavailable(
+            username,
+            requestedSessionId,
+            socket.id
+          )
+        ) {
+          if (previousSession && normalizeUsername(previousSession.username) === usernameKey) {
+            claimedUsername = '';
+          } else {
+            releaseUsernameClaim(socket.id, username);
+            claimedUsername = '';
+          }
+          ack?.({
+            ok: false,
+            error: 'That name is not available. Please try a different name.',
+            suggestions: await suggestAvailableUsernames(
+              username,
+              requestedSessionId,
+              socket.id
+            ),
+          });
+          return;
+        }
 
         const sessionInfo: SocketSessionInfo = {
           sessionId: requestedSessionId,
@@ -783,6 +907,7 @@ async function bootstrap() {
         socketSessions.set(socket.id, sessionInfo);
         sessionToSocket.set(sessionInfo.sessionId, socket.id);
         bindFriendSocket(socket.id, friendId);
+        friendUsernames.set(friendId, sessionInfo.username);
 
         await SessionModel.updateOne(
           { sessionId: sessionInfo.sessionId },
@@ -795,14 +920,20 @@ async function bootstrap() {
               interests: sessionInfo.interests,
               online: true,
               lastActiveAt: new Date(),
+              status: 'idle',
             },
             $setOnInsert: {
               sessionId: sessionInfo.sessionId,
-              status: 'idle',
             },
           },
           { upsert: true }
         );
+        if (
+          previousSession &&
+          normalizeUsername(previousSession.username) !== usernameKey
+        ) {
+          releaseUsernameClaim(socket.id, previousSession.username);
+        }
 
         const blockedDocs = await BlockModel.find(
           { blockerSessionId: sessionInfo.sessionId },
@@ -815,6 +946,18 @@ async function bootstrap() {
           blockedCount: blockedDocs.length,
         });
       } catch (err) {
+        if (
+          claimedUsername &&
+          (!previousSession ||
+            normalizeUsername(previousSession.username) !== claimedUsername)
+        ) {
+          releaseUsernameClaim(socket.id, claimedUsername);
+        }
+        if (previousSession) {
+          socketSessions.set(socket.id, previousSession);
+        } else {
+          socketSessions.delete(socket.id);
+        }
         console.error('[socket] session:register error:', err);
         ack?.({ ok: false, error: 'Failed to register anonymous session.' });
       }
@@ -823,8 +966,11 @@ async function bootstrap() {
     socket.on(
       'session:update_profile',
       async (payload: unknown, ack?: (res: unknown) => void) => {
+        let currentSession: SocketSessionInfo | undefined;
+        let claimedUsername = '';
         try {
           const current = socketSessions.get(socket.id);
+          currentSession = current;
           if (!current) {
             ack?.({ ok: false, error: 'Active session required.' });
             return;
@@ -837,6 +983,53 @@ async function bootstrap() {
           }
 
           const updatedProfile = validated.data;
+          const usernameKey = normalizeUsername(updatedProfile.username);
+          const currentUsernameKey = normalizeUsername(current.username);
+          if (usernameKey !== currentUsernameKey) {
+            const claimOwner = usernameClaims.get(usernameKey);
+            const claimOwnerSessionId = claimOwner
+              ? socketSessions.get(claimOwner)?.sessionId
+              : undefined;
+            if (
+              claimOwner &&
+              claimOwner !== socket.id &&
+              claimOwnerSessionId !== current.sessionId
+            ) {
+              ack?.({
+                ok: false,
+                error: 'That name is not available. Please try a different name.',
+                suggestions: await suggestAvailableUsernames(
+                  updatedProfile.username,
+                  current.sessionId,
+                  socket.id
+                ),
+              });
+              return;
+            }
+            usernameClaims.set(usernameKey, socket.id);
+            claimedUsername = usernameKey;
+            if (
+              await isUsernameUnavailable(
+                updatedProfile.username,
+                current.sessionId,
+                socket.id
+              )
+            ) {
+              releaseUsernameClaim(socket.id, updatedProfile.username);
+              claimedUsername = '';
+              ack?.({
+                ok: false,
+                error: 'That name is not available. Please try a different name.',
+                suggestions: await suggestAvailableUsernames(
+                  updatedProfile.username,
+                  current.sessionId,
+                  socket.id
+                ),
+              });
+              return;
+            }
+          }
+
           await SessionModel.updateOne(
             { sessionId: current.sessionId },
             { $set: { ...updatedProfile, lastActiveAt: new Date() } }
@@ -845,6 +1038,10 @@ async function bootstrap() {
           const updatedSession = { ...current, ...updatedProfile };
           socketSessions.set(socket.id, updatedSession);
           friendUsernames.set(updatedSession.friendId, updatedSession.username);
+          if (usernameKey !== currentUsernameKey) {
+            releaseUsernameClaim(socket.id, current.username);
+            claimedUsername = '';
+          }
 
           const queuedSeeker = waitingQueue.find(
             (seeker) => seeker.sessionId === updatedSession.sessionId
@@ -863,6 +1060,13 @@ async function bootstrap() {
 
           ack?.({ ok: true });
         } catch (err) {
+          if (
+            claimedUsername &&
+            (!currentSession ||
+              normalizeUsername(currentSession.username) !== claimedUsername)
+          ) {
+            releaseUsernameClaim(socket.id, claimedUsername);
+          }
           console.error('[socket] session:update_profile error:', err);
           ack?.({ ok: false, error: 'Could not save your profile.' });
         }
@@ -1024,35 +1228,145 @@ async function bootstrap() {
       }
     });
 
-    socket.on('friend:request', async (_payload: unknown, ack?: (res: unknown) => void) => {
-      const roomId = socketToRoom.get(socket.id);
-      const room = roomId ? activeRooms.get(roomId) : null;
-      const info = socketSessions.get(socket.id);
-      if (!room || !info || !roomId) {
-        ack?.({ ok: false, error: 'Connect with someone before sending a friend request.' });
+    socket.on('friends:lookup', async (payload: unknown, ack?: (res: unknown) => void) => {
+      const rec = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {};
+      const targetFriendId =
+        typeof rec.targetFriendId === 'string' && FRIEND_ID_PATTERN.test(rec.targetFriendId)
+          ? rec.targetFriendId
+          : '';
+      const requesterFriendId = socketFriendIds.get(socket.id);
+      if (!requesterFriendId || !socketSessions.has(socket.id)) {
+        ack?.({ ok: false, error: 'Save your profile before searching for friends.' });
+        return;
+      }
+      if (!targetFriendId) {
+        ack?.({ ok: false, error: 'Enter a valid friend ID.' });
+        return;
+      }
+      if (targetFriendId === requesterFriendId) {
+        ack?.({ ok: false, error: 'That is your own friend ID.' });
         return;
       }
 
-      const requester = room.userA.socketId === socket.id ? room.userA : room.userB;
-      const recipient = room.userA.socketId === socket.id ? room.userB : room.userA;
-      if (
-        requester.friendId !== info.friendId ||
-        requester.friendId === recipient.friendId
-      ) {
-        console.warn('[socket] friend:request rejected:', {
-          socketId: socket.id,
-          infoFriendId: info.friendId,
-          requesterFriendId: requester.friendId,
-          recipientFriendId: recipient.friendId,
-        });
-        ack?.({ ok: false, error: 'This friend request cannot be sent.' });
-        return;
-      }
-
-      const pairKey = [requester.friendId, recipient.friendId].sort().join('::');
       try {
+        const activeSince = new Date(Date.now() - 24 * 60 * 60 * 1000);
+        const target = await SessionModel.findOne(
+          { friendId: targetFriendId, lastActiveAt: { $gte: activeSince } },
+          { friendId: 1, username: 1, lastActiveAt: 1 }
+        )
+          .sort({ lastActiveAt: -1 })
+          .lean();
+        if (!target?.friendId) {
+          ack?.({ ok: false, error: 'No active user was found with that ID.' });
+          return;
+        }
+
+        const pairKey = [requesterFriendId, target.friendId].sort().join('::');
+        const request = await FriendRequestModel.findOne({ pairKey }).lean();
+        const status =
+          request?.status === 'accepted'
+            ? 'accepted'
+            : request?.status === 'pending'
+              ? request.requesterFriendId === requesterFriendId
+                ? 'outgoing'
+                : 'incoming'
+              : 'none';
+        ack?.({
+          ok: true,
+          result: {
+            friend: {
+              friendId: target.friendId,
+              username: target.username,
+              online: isFriendOnline(target.friendId),
+            },
+            status,
+          },
+        });
+      } catch (err) {
+        console.error('[socket] friends:lookup error:', err);
+        ack?.({ ok: false, error: 'Could not search for that friend ID.' });
+      }
+    });
+
+    socket.on('friend:request', async (payload: unknown, ack?: (res: unknown) => void) => {
+      const rec = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {};
+      const targetFriendId =
+        typeof rec.targetFriendId === 'string' && FRIEND_ID_PATTERN.test(rec.targetFriendId)
+          ? rec.targetFriendId
+          : '';
+      if (rec.targetFriendId !== undefined && !targetFriendId) {
+        ack?.({ ok: false, error: 'Enter a valid friend ID.' });
+        return;
+      }
+
+      const info = socketSessions.get(socket.id);
+      const requesterFriendId = socketFriendIds.get(socket.id);
+      if (!info || !requesterFriendId || requesterFriendId !== info.friendId) {
+        ack?.({ ok: false, error: 'Save your profile before sending a friend request.' });
+        return;
+      }
+
+      try {
+        let requester: { friendId: string; username: string; socketId: string };
+        let recipient: { friendId: string; username: string; socketId: string };
+        if (targetFriendId) {
+          if (targetFriendId === requesterFriendId) {
+            ack?.({ ok: false, error: 'You cannot add yourself as a friend.' });
+            return;
+          }
+          const activeSince = new Date(Date.now() - 24 * 60 * 60 * 1000);
+          const target = await SessionModel.findOne(
+            { friendId: targetFriendId, lastActiveAt: { $gte: activeSince } },
+            { friendId: 1, username: 1, lastActiveAt: 1 }
+          )
+            .sort({ lastActiveAt: -1 })
+            .lean();
+          if (!target?.friendId) {
+            ack?.({ ok: false, error: 'No active user was found with that ID.' });
+            return;
+          }
+          requester = {
+            friendId: requesterFriendId,
+            username: info.username,
+            socketId: socket.id,
+          };
+          recipient = {
+            friendId: target.friendId,
+            username: target.username,
+            socketId: '',
+          };
+        } else {
+          const roomId = socketToRoom.get(socket.id);
+          const room = roomId ? activeRooms.get(roomId) : null;
+          if (!room || !roomId) {
+            ack?.({ ok: false, error: 'Connect with someone or search for their friend ID.' });
+            return;
+          }
+          const currentRequester =
+            room.userA.socketId === socket.id ? room.userA : room.userB;
+          const currentRecipient =
+            room.userA.socketId === socket.id ? room.userB : room.userA;
+          if (
+            currentRequester.friendId !== info.friendId ||
+            currentRequester.friendId === currentRecipient.friendId
+          ) {
+            console.warn('[socket] friend:request rejected:', {
+              socketId: socket.id,
+              infoFriendId: info.friendId,
+              requesterFriendId: currentRequester.friendId,
+              recipientFriendId: currentRecipient.friendId,
+            });
+            ack?.({ ok: false, error: 'This friend request cannot be sent.' });
+            return;
+          }
+          requester = currentRequester;
+          recipient = currentRecipient;
+        }
+
+        const pairKey = [requester.friendId, recipient.friendId].sort().join('::');
         bindFriendSocket(socket.id, requester.friendId);
-        bindFriendSocket(recipient.socketId, recipient.friendId);
+        if (recipient.socketId) bindFriendSocket(recipient.socketId, recipient.friendId);
+        const recipientSocketIds = recipient.socketId ? [recipient.socketId] : [];
         const existing = await FriendRequestModel.findOne({ pairKey });
         if (existing?.status === 'accepted') {
           emitFriendsState(requester.friendId, await getFriendsState(requester.friendId), [
@@ -1068,7 +1382,7 @@ async function bootstrap() {
             getFriendsState(recipient.friendId),
           ]);
           emitFriendsState(requester.friendId, requesterState, [socket.id]);
-          emitFriendsState(recipient.friendId, recipientState, [recipient.socketId]);
+          emitFriendsState(recipient.friendId, recipientState, recipientSocketIds);
           await notifyActiveFriendship(requester.friendId, recipient.friendId);
           ack?.({
             ok: true,
@@ -1100,7 +1414,7 @@ async function bootstrap() {
           getFriendsState(recipient.friendId),
         ]);
         emitFriendsState(requester.friendId, requesterState, [socket.id]);
-        emitFriendsState(recipient.friendId, recipientState, [recipient.socketId]);
+        emitFriendsState(recipient.friendId, recipientState, recipientSocketIds);
         await notifyActiveFriendship(requester.friendId, recipient.friendId);
         ack?.({ ok: true, status: 'outgoing' });
       } catch (err) {
@@ -1498,6 +1812,44 @@ async function bootstrap() {
             ? rec.friendId
             : crypto.randomUUID());
         const friendId = resolveUniqueFriendId(socket.id, requestedFriendId, sessionId);
+        const username = validated.data.username;
+        const usernameKey = normalizeUsername(username);
+        const claimOwner = usernameClaims.get(usernameKey);
+        const claimOwnerSessionId = claimOwner
+          ? socketSessions.get(claimOwner)?.sessionId
+          : undefined;
+        if (
+          claimOwner &&
+          claimOwner !== socket.id &&
+          claimOwnerSessionId !== sessionId
+        ) {
+          const suggestions = await suggestAvailableUsernames(username, sessionId, socket.id);
+          ack?.({
+            ok: false,
+            error: 'That name is not available. Please try a different name.',
+            suggestions,
+          });
+          socket.emit('chat:error', {
+            message: 'That name is not available. Please try a different name.',
+          });
+          return;
+        }
+        usernameClaims.set(usernameKey, socket.id);
+        if (await isUsernameUnavailable(username, sessionId, socket.id)) {
+          if (!existing || normalizeUsername(existing.username) !== usernameKey) {
+            releaseUsernameClaim(socket.id, username);
+          }
+          const suggestions = await suggestAvailableUsernames(username, sessionId, socket.id);
+          ack?.({
+            ok: false,
+            error: 'That name is not available. Please try a different name.',
+            suggestions,
+          });
+          socket.emit('chat:error', {
+            message: 'That name is not available. Please try a different name.',
+          });
+          return;
+        }
 
         // End any lingering room first
         if (socketToRoom.has(socket.id)) {
@@ -1530,6 +1882,12 @@ async function bootstrap() {
           },
           { upsert: true }
         );
+        if (
+          existing &&
+          normalizeUsername(existing.username) !== usernameKey
+        ) {
+          releaseUsernameClaim(socket.id, existing.username);
+        }
 
         removeFromQueue(socket.id, sessionId);
 
@@ -1941,6 +2299,7 @@ async function bootstrap() {
         sessionToSocket.get(info.sessionId) !== socket.id
       ) {
         socketToRoom.delete(socket.id);
+        if (info) releaseUsernameClaim(socket.id, info.username);
         socketSessions.delete(socket.id);
         return;
       }
@@ -1991,6 +2350,7 @@ async function bootstrap() {
         );
       }
 
+      if (info) releaseUsernameClaim(socket.id, info.username);
       socketSessions.delete(socket.id);
       broadcastLiveStats();
       if (shouldNotifyFriends && unboundFriendId) {
